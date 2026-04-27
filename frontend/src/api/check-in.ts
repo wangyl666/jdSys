@@ -1,0 +1,26 @@
+import request from '@/utils/request'
+import type { CheckIn, CheckInForm } from '@/types/check-in'
+
+export function getCheckInList() {
+  return request.get<CheckIn[]>('/check-ins')
+}
+
+export function getActiveCheckInList() {
+  return request.get<CheckIn[]>('/check-ins/active')
+}
+
+export function getCheckInById(id: number) {
+  return request.get<CheckIn>(`/check-ins/${id}`)
+}
+
+export function checkIn(data: CheckInForm) {
+  return request.post<CheckIn>('/check-ins', data)
+}
+
+export function checkOut(id: number) {
+  return request.post<CheckIn>(`/check-ins/${id}/check-out`)
+}
+
+export function cancelCheckIn(id: number) {
+  return request.post(`/check-ins/${id}/cancel`)
+}
