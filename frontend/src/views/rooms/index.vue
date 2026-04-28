@@ -2,7 +2,7 @@
   <div class="rooms">
     <a-card>
       <template #title>
-        <span>房间列表</span>
+        <span>房间管理</span>
       </template>
       <template #extra>
         <a-space>
@@ -19,46 +19,98 @@
         </a-space>
       </template>
 
-      <a-table :columns="columns" :data-source="filteredRoomList" :loading="loading" row-key="id" :pagination="{ pageSize: 10 }">
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'action'">
-            <a-space>
-              <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-              <a-button
-                type="link"
-                size="small"
-                danger
-                :disabled="record.status === '入住'"
-                @click="handleDelete(record)"
-              >
-                删除
-              </a-button>
-            </a-space>
-          </template>
-          <template v-else-if="column.key === 'price'">
-            ¥{{ record.price }}
-          </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="getStatusColor(record.status)">
-              {{ record.status }}
-            </a-tag>
-          </template>
+      <div class="floor-container" v-loading="loading">
+        <div class="floor-section" v-for="floor in sortedFloors" :key="floor">
+          <div class="floor-title">
+            <span class="floor-number">{{ floor }}</span>
+            <span class="floor-count">{{ getFloorRoomCount(floor) }} 间房</span>
+          </div>
+          <div class="room-cards">
+            <div
+              class="room-card"
+              v-for="room in getRoomsByFloor(floor)"
+              :key="room.id"
+              :class="'status-' + room.status"
+              @mouseenter="handleMouseEnter(room)"
+              @mouseleave="handleMouseLeave"
+              @contextmenu.prevent="handleContextMenu($event, room)"
+            >
+              <div class="room-header">
+                <span class="room-number">{{ room.roomNumber }}</span>
+                <a-tag :color="getStatusColor(room.status)" class="room-status">
+                  {{ room.status }}
+                </a-tag>
+              </div>
+              <div class="room-info">
+                <div class="room-type">{{ room.roomTypeName }}</div>
+                <div class="room-price">¥{{ room.price }}/天</div>
+              </div>
+              <div class="room-hover-info" v-if="hoveredRoom?.id === room.id && room.status === '入住'">
+                <div class="guest-info">
+                  <div class="guest-name">{{ getCheckInInfo(room.id)?.guestName }}</div>
+                  <div class="check-in-time">
+                    入住时间: {{ formatTime(getCheckInInfo(room.id)?.checkInTime) }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <a-empty v-if="!loading && filteredRoomList.length === 0" description="暂无房间数据">
+        <template #description>
+          <span>暂无房间数据</span>
         </template>
-      </a-table>
+      </a-empty>
     </a-card>
 
+    <div
+      v-if="contextMenuVisible && contextMenuRoom"
+      class="context-menu"
+      :style="{ left: contextMenuPosition.x + 'px', top: contextMenuPosition.y + 'px' }"
+    >
+      <a-menu @click="handleMenuClick">
+        <a-menu-item v-if="contextMenuRoom?.status === '空闲'" key="checkIn">
+          <login-outlined />
+          入住登记
+        </a-menu-item>
+        <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="checkOut">
+          <logout-outlined />
+          退房
+        </a-menu-item>
+        <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="extend">
+          <clock-circle-outlined />
+          续住
+        </a-menu-item>
+        <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="cancel">
+          <close-outlined />
+          取消入住
+        </a-menu-item>
+        <a-menu-divider />
+        <a-menu-item key="edit">
+          <edit-outlined />
+          编辑房间
+        </a-menu-item>
+        <a-menu-item key="delete" :disabled="contextMenuRoom?.status === '入住'">
+          <delete-outlined />
+          删除房间
+        </a-menu-item>
+      </a-menu>
+    </div>
+
     <a-modal
-      v-model:open="modalVisible"
+      v-model:open="roomModalVisible"
       :title="isEdit ? '编辑房间' : '新增房间'"
       :ok-text="isEdit ? '保存' : '创建'"
       :confirm-loading="modalLoading"
-      @ok="handleSubmit"
-      @cancel="handleCancel"
+      @ok="handleRoomSubmit"
+      @cancel="handleRoomCancel"
     >
       <a-form
-        ref="formRef"
-        :model="formState"
-        :rules="rules"
+        ref="roomFormRef"
+        :model="roomFormState"
+        :rules="roomRules"
         layout="vertical"
         label-col="{ span: 6 }"
         wrapper-col="{ span: 18 }"
@@ -66,60 +118,210 @@
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item label="房间号" name="roomNumber">
-              <a-input v-model:value="formState.roomNumber" placeholder="如: 101, 202" />
+              <a-input v-model:value="roomFormState.roomNumber" placeholder="如: 101, 202" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
             <a-form-item label="楼层" name="floor">
-              <a-input v-model:value="formState.floor" placeholder="如: 1楼, 2楼" />
+              <a-input v-model:value="roomFormState.floor" placeholder="如: 1楼, 2楼" />
             </a-form-item>
           </a-col>
         </a-row>
         <a-form-item label="所属房型" name="roomTypeId">
-          <a-select v-model:value="formState.roomTypeId" placeholder="请选择房型" style="width: 100%" @change="handleRoomTypeChange">
+          <a-select v-model:value="roomFormState.roomTypeId" placeholder="请选择房型" style="width: 100%" @change="handleRoomTypeChange">
             <a-select-option v-for="item in roomTypeList" :key="item.id" :value="item.id">
               {{ item.name }} (¥{{ item.price }}/天)
             </a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item label="房间价格(元/天)" name="price">
-          <a-input-number v-model:value="formState.price" :min="0" :precision="2" placeholder="请输入价格" style="width: 100%" />
+          <a-input-number v-model:value="roomFormState.price" :min="0" :precision="2" placeholder="请输入价格" style="width: 100%" />
         </a-form-item>
         <a-form-item label="房间状态" name="status">
-          <a-select v-model:value="formState.status" placeholder="请选择状态" style="width: 100%">
+          <a-select v-model:value="roomFormState.status" placeholder="请选择状态" style="width: 100%">
             <a-select-option value="空闲">空闲</a-select-option>
             <a-select-option value="维护">维护</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item label="备注" name="remark">
-          <a-textarea v-model:value="formState.remark" placeholder="请输入备注信息" :rows="2" />
+          <a-textarea v-model:value="roomFormState.remark" placeholder="请输入备注信息" :rows="2" />
         </a-form-item>
       </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:open="checkInModalVisible"
+      title="入住登记"
+      ok-text="确认入住"
+      :confirm-loading="modalLoading"
+      :width="600"
+      @ok="handleCheckInSubmit"
+      @cancel="handleCheckInCancel"
+    >
+      <a-form
+        ref="checkInFormRef"
+        :model="checkInFormState"
+        :rules="checkInRules"
+        layout="vertical"
+        label-col="{ span: 6 }"
+        wrapper-col="{ span: 18 }"
+      >
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="房间号" name="roomNumber">
+              <a-input v-model:value="checkInFormState.roomNumber" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="房型名称" name="roomTypeName">
+              <a-input v-model:value="checkInFormState.roomTypeName" disabled />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="客人姓名" name="guestName">
+              <a-input v-model:value="checkInFormState.guestName" placeholder="请输入客人姓名" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="联系电话" name="phone">
+              <a-input v-model:value="checkInFormState.phone" placeholder="请输入联系电话" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="身份证号" name="idCard">
+              <a-input v-model:value="checkInFormState.idCard" placeholder="请输入身份证号" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="押金(元)" name="deposit">
+              <a-input-number v-model:value="checkInFormState.deposit" :min="0" :precision="2" placeholder="请输入押金" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="房间价格(元/天)" name="roomPrice">
+              <a-input-number v-model:value="checkInFormState.roomPrice" :min="0" :precision="2" placeholder="请输入房间价格" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-form-item label="备注" name="remark">
+          <a-textarea v-model:value="checkInFormState.remark" placeholder="请输入备注信息" :rows="2" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:open="extendModalVisible"
+      title="续住"
+      ok-text="确认续住"
+      :confirm-loading="modalLoading"
+      @ok="handleExtendSubmit"
+      @cancel="handleExtendCancel"
+    >
+      <a-form
+        ref="extendFormRef"
+        :model="extendFormState"
+        layout="vertical"
+        label-col="{ span: 6 }"
+        wrapper-col="{ span: 18 }"
+      >
+        <a-form-item label="房间号">
+          <a-input v-model:value="extendFormState.roomNumber" disabled />
+        </a-form-item>
+        <a-form-item label="客人姓名">
+          <a-input v-model:value="extendFormState.guestName" disabled />
+        </a-form-item>
+        <a-form-item label="当前入住时间">
+          <a-input v-model:value="formatTime(extendFormState.checkInTime)" disabled />
+        </a-form-item>
+        <a-form-item label="房间价格(元/天)">
+          <a-input-number v-model:value="extendFormState.roomPrice" disabled />
+        </a-form-item>
+        <a-form-item label="续住天数">
+          <a-input-number v-model:value="extendFormState.extendDays" :min="1" :precision="0" placeholder="请输入续住天数" style="width: 100%" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:open="detailModalVisible"
+      title="入住详情"
+      :footer="null"
+      :width="500"
+    >
+      <a-descriptions :column="1" bordered>
+        <a-descriptions-item label="订单号">{{ currentDetail?.orderNo }}</a-descriptions-item>
+        <a-descriptions-item label="房间号">{{ currentDetail?.roomNumber }}</a-descriptions-item>
+        <a-descriptions-item label="房型">{{ currentDetail?.roomTypeName }}</a-descriptions-item>
+        <a-descriptions-item label="客人姓名">{{ currentDetail?.guestName }}</a-descriptions-item>
+        <a-descriptions-item label="身份证号">{{ currentDetail?.idCard || '未填写' }}</a-descriptions-item>
+        <a-descriptions-item label="联系电话">{{ currentDetail?.phone || '未填写' }}</a-descriptions-item>
+        <a-descriptions-item label="入住时间">{{ formatTime(currentDetail?.checkInTime) }}</a-descriptions-item>
+        <a-descriptions-item label="退房时间">{{ currentDetail?.checkOutTime ? formatTime(currentDetail?.checkOutTime) : '-' }}</a-descriptions-item>
+        <a-descriptions-item label="房间价格">¥{{ currentDetail?.roomPrice }}/天</a-descriptions-item>
+        <a-descriptions-item label="押金">¥{{ currentDetail?.deposit || 0 }}</a-descriptions-item>
+        <a-descriptions-item label="总金额">{{ currentDetail?.totalAmount ? `¥${currentDetail?.totalAmount}` : '-' }}</a-descriptions-item>
+        <a-descriptions-item label="状态">
+          <a-tag :color="getCheckInStatusColor(currentDetail?.status || '')">{{ currentDetail?.status }}</a-tag>
+        </a-descriptions-item>
+        <a-descriptions-item label="备注">{{ currentDetail?.remark || '无' }}</a-descriptions-item>
+      </a-descriptions>
     </a-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
-import { PlusOutlined } from '@ant-design/icons-vue'
+import {
+  PlusOutlined,
+  LoginOutlined,
+  LogoutOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  CloseOutlined,
+  ClockCircleOutlined
+} from '@ant-design/icons-vue'
 import type { FormInstance } from 'ant-design-vue'
-import type { ColumnsType } from 'ant-design-vue/es/table'
 import { getRoomList, addRoom, updateRoom, deleteRoom } from '@/api/room'
 import { getRoomTypeList } from '@/api/room-type'
+import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn, extendCheckIn } from '@/api/check-in'
 import type { Room, RoomForm } from '@/types/room'
 import type { RoomType } from '@/types/room-type'
+import type { CheckIn, CheckInForm } from '@/types/check-in'
+import dayjs from 'dayjs'
 
 const loading = ref(false)
-const modalVisible = ref(false)
 const modalLoading = ref(false)
-const isEdit = ref(false)
-const editId = ref<number | null>(null)
 const statusFilter = ref('')
 
-const formRef = ref<FormInstance>()
+const roomModalVisible = ref(false)
+const checkInModalVisible = ref(false)
+const extendModalVisible = ref(false)
+const detailModalVisible = ref(false)
+const contextMenuVisible = ref(false)
+
+const isEdit = ref(false)
+const editId = ref<number | null>(null)
+
+const roomFormRef = ref<FormInstance>()
+const checkInFormRef = ref<FormInstance>()
+const extendFormRef = ref<FormInstance>()
+
 const roomList = ref<Room[]>([])
 const roomTypeList = ref<RoomType[]>([])
+const checkInList = ref<CheckIn[]>([])
+const activeCheckInList = ref<CheckIn[]>([])
+
+const hoveredRoom = ref<Room | null>(null)
+const contextMenuRoom = ref<Room | null>(null)
+const contextMenuPosition = ref({ x: 0, y: 0 })
+const currentDetail = ref<CheckIn | null>(null)
 
 const filteredRoomList = computed(() => {
   if (!statusFilter.value) {
@@ -128,7 +330,25 @@ const filteredRoomList = computed(() => {
   return roomList.value.filter(r => r.status === statusFilter.value)
 })
 
-const formState = reactive<RoomForm & Partial<Room>>({
+const floors = computed(() => {
+  const floorSet = new Set<string>()
+  filteredRoomList.value.forEach(room => {
+    if (room.floor) {
+      floorSet.add(room.floor)
+    }
+  })
+  return Array.from(floorSet)
+})
+
+const sortedFloors = computed(() => {
+  return [...floors.value].sort((a, b) => {
+    const numA = parseInt(a.replace(/[^0-9]/g, '')) || 0
+    const numB = parseInt(b.replace(/[^0-9]/g, '')) || 0
+    return numB - numA
+  })
+})
+
+const roomFormState = reactive<RoomForm & Partial<Room>>({
   roomNumber: '',
   floor: '',
   roomTypeId: undefined,
@@ -137,20 +357,35 @@ const formState = reactive<RoomForm & Partial<Room>>({
   remark: ''
 })
 
-const rules = {
+const checkInFormState = reactive<CheckInForm & Partial<CheckIn>>({
+  roomId: undefined,
+  roomTypeId: undefined,
+  roomTypeName: '',
+  guestName: '',
+  idCard: '',
+  phone: '',
+  roomPrice: 0,
+  deposit: 0,
+  remark: ''
+})
+
+const extendFormState = reactive({
+  checkInId: undefined as number | undefined,
+  roomNumber: '',
+  guestName: '',
+  checkInTime: '',
+  roomPrice: 0,
+  extendDays: 1
+})
+
+const roomRules = {
   roomNumber: [{ required: true, message: '请输入房间号', trigger: 'blur' }],
   roomTypeId: [{ required: true, message: '请选择房型', trigger: 'change' }]
 }
 
-const columns: ColumnsType<Room> = [
-  { title: '房间号', dataIndex: 'roomNumber', key: 'roomNumber', width: 100 },
-  { title: '楼层', dataIndex: 'floor', key: 'floor', width: 100 },
-  { title: '房型', dataIndex: 'roomTypeName', key: 'roomTypeName', width: 120 },
-  { title: '价格', key: 'price', width: 100 },
-  { title: '状态', key: 'status', width: 100 },
-  { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
-  { title: '操作', key: 'action', width: 160 }
-]
+const checkInRules = {
+  guestName: [{ required: true, message: '请输入客人姓名', trigger: 'blur' }]
+}
 
 const getStatusColor = (status: string) => {
   const colors: Record<string, string> = {
@@ -161,15 +396,62 @@ const getStatusColor = (status: string) => {
   return colors[status] || 'default'
 }
 
-const resetForm = () => {
-  formState.roomNumber = ''
-  formState.floor = ''
-  formState.roomTypeId = undefined
-  formState.price = 0
-  formState.status = '空闲'
-  formState.remark = ''
+const getCheckInStatusColor = (status: string) => {
+  const colors: Record<string, string> = {
+    '入住中': 'processing',
+    '已退房': 'success',
+    '已取消': 'default'
+  }
+  return colors[status] || 'default'
+}
+
+const formatTime = (time?: string) => {
+  if (!time) return '-'
+  return dayjs(time).format('YYYY-MM-DD HH:mm')
+}
+
+const getRoomsByFloor = (floor: string) => {
+  return filteredRoomList.value.filter(room => room.floor === floor)
+}
+
+const getFloorRoomCount = (floor: string) => {
+  return getRoomsByFloor(floor).length
+}
+
+const getCheckInInfo = (roomId: number) => {
+  return activeCheckInList.value.find(ci => ci.roomId === roomId)
+}
+
+const resetRoomForm = () => {
+  roomFormState.roomNumber = ''
+  roomFormState.floor = ''
+  roomFormState.roomTypeId = undefined
+  roomFormState.price = 0
+  roomFormState.status = '空闲'
+  roomFormState.remark = ''
   isEdit.value = false
   editId.value = null
+}
+
+const resetCheckInForm = () => {
+  checkInFormState.roomId = undefined
+  checkInFormState.roomTypeId = undefined
+  checkInFormState.roomTypeName = ''
+  checkInFormState.guestName = ''
+  checkInFormState.idCard = ''
+  checkInFormState.phone = ''
+  checkInFormState.roomPrice = 0
+  checkInFormState.deposit = 0
+  checkInFormState.remark = ''
+}
+
+const resetExtendForm = () => {
+  extendFormState.checkInId = undefined
+  extendFormState.roomNumber = ''
+  extendFormState.guestName = ''
+  extendFormState.checkInTime = ''
+  extendFormState.roomPrice = 0
+  extendFormState.extendDays = 1
 }
 
 const handleFilterChange = () => {
@@ -178,28 +460,146 @@ const handleFilterChange = () => {
 const handleRoomTypeChange = (value: number) => {
   const roomType = roomTypeList.value.find(rt => rt.id === value)
   if (roomType && !isEdit.value) {
-    formState.price = roomType.price
+    roomFormState.price = roomType.price
   }
 }
 
-const handleAdd = () => {
-  resetForm()
-  modalVisible.value = true
+const handleMouseEnter = (room: Room) => {
+  hoveredRoom.value = room
 }
 
-const handleEdit = (record: Room) => {
+const handleMouseLeave = () => {
+  hoveredRoom.value = null
+}
+
+const handleContextMenu = (event: MouseEvent, room: Room) => {
+  contextMenuRoom.value = room
+  contextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  contextMenuVisible.value = true
+}
+
+const handleContextMenuVisibleChange = (visible: boolean) => {
+  if (!visible) {
+    contextMenuVisible.value = false
+  }
+}
+
+const handleMenuClick = ({ key }: { key: string }) => {
+  contextMenuVisible.value = false
+  switch (key) {
+    case 'checkIn':
+      handleCheckInMenu()
+      break
+    case 'checkOut':
+      handleCheckOutMenu()
+      break
+    case 'extend':
+      handleExtendMenu()
+      break
+    case 'cancel':
+      handleCancelMenu()
+      break
+    case 'edit':
+      handleEditMenu()
+      break
+    case 'delete':
+      handleDeleteMenu()
+      break
+  }
+}
+
+const handleCheckInMenu = () => {
+  if (!contextMenuRoom.value) return
+  const room = contextMenuRoom.value
+  checkInFormState.roomId = room.id
+  checkInFormState.roomTypeId = room.roomTypeId
+  checkInFormState.roomTypeName = room.roomTypeName
+  checkInFormState.roomPrice = room.price
+  checkInModalVisible.value = true
+}
+
+const handleCheckOutMenu = () => {
+  if (!contextMenuRoom.value) return
+  const checkInInfo = getCheckInInfo(contextMenuRoom.value.id)
+  if (!checkInInfo) {
+    message.error('未找到入住记录')
+    return
+  }
+  Modal.confirm({
+    title: '确认退房',
+    content: `确定要对房间 ${checkInInfo.roomNumber} 的客人 ${checkInInfo.guestName} 办理退房吗？`,
+    okText: '确定',
+    cancelText: '取消',
+    async onOk() {
+      try {
+        const res = await checkOut(checkInInfo.id)
+        message.success(`退房成功，总金额: ¥${res.data.totalAmount}`)
+        fetchData()
+      } catch (error) {
+        console.error('退房失败:', error)
+      }
+    }
+  })
+}
+
+const handleExtendMenu = () => {
+  if (!contextMenuRoom.value) return
+  const checkInInfo = getCheckInInfo(contextMenuRoom.value.id)
+  if (!checkInInfo) {
+    message.error('未找到入住记录')
+    return
+  }
+  extendFormState.checkInId = checkInInfo.id
+  extendFormState.roomNumber = checkInInfo.roomNumber
+  extendFormState.guestName = checkInInfo.guestName
+  extendFormState.checkInTime = checkInInfo.checkInTime
+  extendFormState.roomPrice = checkInInfo.roomPrice
+  extendFormState.extendDays = 1
+  extendModalVisible.value = true
+}
+
+const handleCancelMenu = () => {
+  if (!contextMenuRoom.value) return
+  const checkInInfo = getCheckInInfo(contextMenuRoom.value.id)
+  if (!checkInInfo) {
+    message.error('未找到入住记录')
+    return
+  }
+  Modal.confirm({
+    title: '确认取消',
+    content: `确定要取消房间 ${checkInInfo.roomNumber} 的入住记录吗？`,
+    okText: '确定',
+    cancelText: '取消',
+    okType: 'danger',
+    async onOk() {
+      try {
+        await cancelCheckIn(checkInInfo.id)
+        message.success('取消成功')
+        fetchData()
+      } catch (error) {
+        console.error('取消失败:', error)
+      }
+    }
+  })
+}
+
+const handleEditMenu = () => {
+  if (!contextMenuRoom.value) return
+  const record = contextMenuRoom.value
   isEdit.value = true
   editId.value = record.id
-  formState.roomNumber = record.roomNumber
-  formState.floor = record.floor || ''
-  formState.roomTypeId = record.roomTypeId
-  formState.price = record.price
-  formState.status = record.status
-  formState.remark = record.remark || ''
-  modalVisible.value = true
+  roomFormState.roomNumber = record.roomNumber
+  roomFormState.floor = record.floor || ''
+  roomFormState.roomTypeId = record.roomTypeId
+  roomFormState.price = record.price
+  roomFormState.status = record.status
+  roomFormState.remark = record.remark || ''
+  roomModalVisible.value = true
 }
 
-const handleDelete = (record: Room) => {
+const handleDeleteMenu = () => {
+  if (!contextMenuRoom.value) return
+  const record = contextMenuRoom.value
   Modal.confirm({
     title: '确认删除',
     content: `确定要删除房间「${record.roomNumber}」吗？`,
@@ -210,7 +610,7 @@ const handleDelete = (record: Room) => {
       try {
         await deleteRoom(record.id)
         message.success('删除成功')
-        fetchRoomList()
+        fetchData()
       } catch (error) {
         console.error('删除失败:', error)
       }
@@ -218,14 +618,19 @@ const handleDelete = (record: Room) => {
   })
 }
 
-const handleSubmit = async () => {
+const handleAdd = () => {
+  resetRoomForm()
+  roomModalVisible.value = true
+}
+
+const handleRoomSubmit = async () => {
   try {
-    await formRef.value?.validate()
+    await roomFormRef.value?.validate()
     modalLoading.value = true
 
-    const roomType = roomTypeList.value.find(rt => rt.id === formState.roomTypeId)
+    const roomType = roomTypeList.value.find(rt => rt.id === roomFormState.roomTypeId)
     const formData = {
-      ...formState,
+      ...roomFormState,
       roomTypeName: roomType?.name || ''
     }
 
@@ -237,8 +642,8 @@ const handleSubmit = async () => {
       message.success('创建成功')
     }
 
-    modalVisible.value = false
-    fetchRoomList()
+    roomModalVisible.value = false
+    fetchData()
   } catch (error) {
     console.error('提交失败:', error)
   } finally {
@@ -246,40 +651,250 @@ const handleSubmit = async () => {
   }
 }
 
-const handleCancel = () => {
-  modalVisible.value = false
-  resetForm()
+const handleRoomCancel = () => {
+  roomModalVisible.value = false
+  resetRoomForm()
 }
 
-const fetchRoomList = async () => {
+const handleCheckInSubmit = async () => {
+  try {
+    await checkInFormRef.value?.validate()
+    modalLoading.value = true
+
+    await checkIn(checkInFormState as CheckInForm)
+    message.success('入住登记成功')
+
+    checkInModalVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error('入住登记失败:', error)
+  } finally {
+    modalLoading.value = false
+  }
+}
+
+const handleCheckInCancel = () => {
+  checkInModalVisible.value = false
+  resetCheckInForm()
+}
+
+const handleExtendSubmit = async () => {
+  try {
+    modalLoading.value = true
+
+    await extendCheckIn(extendFormState.checkInId!, extendFormState.extendDays)
+    message.success('续住成功')
+
+    extendModalVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error('续住失败:', error)
+  } finally {
+    modalLoading.value = false
+  }
+}
+
+const handleExtendCancel = () => {
+  extendModalVisible.value = false
+  resetExtendForm()
+}
+
+const fetchData = async () => {
   loading.value = true
   try {
-    const res = await getRoomList()
-    roomList.value = res.data || []
+    const [roomRes, roomTypeRes, checkInRes, activeRes] = await Promise.all([
+      getRoomList(),
+      getRoomTypeList(),
+      getCheckInList(),
+      getActiveCheckInList()
+    ])
+    roomList.value = roomRes.data || []
+    roomTypeList.value = roomTypeRes.data || []
+    checkInList.value = checkInRes.data || []
+    activeCheckInList.value = activeRes.data || []
   } catch (error) {
-    console.error('获取房间列表失败:', error)
+    console.error('获取数据失败:', error)
   } finally {
     loading.value = false
   }
 }
 
-const fetchRoomTypeList = async () => {
-  try {
-    const res = await getRoomTypeList()
-    roomTypeList.value = res.data || []
-  } catch (error) {
-    console.error('获取房型列表失败:', error)
+const handleDocumentClick = (event: MouseEvent) => {
+  if (contextMenuVisible.value) {
+    const target = event.target as HTMLElement
+    if (!target.closest('.context-menu')) {
+      contextMenuVisible.value = false
+    }
   }
 }
 
 onMounted(() => {
-  fetchRoomList()
-  fetchRoomTypeList()
+  fetchData()
+  document.addEventListener('click', handleDocumentClick)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleDocumentClick)
 })
 </script>
 
 <style scoped>
 .rooms {
   padding: 0;
+}
+
+.floor-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.floor-section {
+  margin-bottom: 16px;
+}
+
+.floor-title {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #1890ff;
+}
+
+.floor-number {
+  font-size: 18px;
+  font-weight: bold;
+  color: #1890ff;
+  margin-right: 12px;
+}
+
+.floor-count {
+  font-size: 14px;
+  color: #666;
+}
+
+.room-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.room-card {
+  width: 180px;
+  height: 120px;
+  border-radius: 8px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.room-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.status-空闲 {
+  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
+  border: 1px solid #b7eb8f;
+}
+
+.status-入住 {
+  background: linear-gradient(135deg, #fff7e6 0%, #ffd591 100%);
+  border: 1px solid #ffbb96;
+}
+
+.status-维护 {
+  background: linear-gradient(135deg, #fff1f0 0%, #ffa39e 100%);
+  border: 1px solid #ffa39e;
+}
+
+.room-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.room-number {
+  font-size: 20px;
+  font-weight: bold;
+  color: #333;
+}
+
+.room-status {
+  font-size: 12px;
+}
+
+.room-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.room-type {
+  font-size: 14px;
+  color: #666;
+}
+
+.room-price {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ff4d4f;
+}
+
+.room-hover-info {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 8px;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.guest-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guest-name {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.check-in-time {
+  font-size: 12px;
+  color: #ccc;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+:deep(.ant-menu) {
+  min-width: 160px;
 }
 </style>
