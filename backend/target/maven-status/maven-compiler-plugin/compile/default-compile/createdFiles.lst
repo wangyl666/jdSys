@@ -8,6 +8,7 @@ com\hotel\service\RoomService.class
 com\hotel\mapper\UserMapper.class
 com\hotel\HotelManagementApplication.class
 com\hotel\security\JwtTokenUtil.class
+com\hotel\config\DataInitializer.class
 com\hotel\dto\LoginDTO.class
 com\hotel\entity\CheckIn.class
 com\hotel\mapper\RoomMapper.class
