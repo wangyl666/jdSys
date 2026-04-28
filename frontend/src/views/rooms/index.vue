@@ -30,7 +30,7 @@
               class="room-card"
               v-for="room in getRoomsByFloor(floor)"
               :key="room.id"
-              :class="`status-${room.status.toLowerCase()}"
+              :class="'status-' + room.status"
               @mouseenter="handleMouseEnter(room)"
               @mouseleave="handleMouseLeave"
               @contextmenu.prevent="handleContextMenu($event, room)"
