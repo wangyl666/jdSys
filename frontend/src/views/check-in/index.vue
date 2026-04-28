@@ -23,9 +23,8 @@
             <a-space>
               <a-button
                 v-if="record.status === '入住中'"
-                type="link"
-                size="small"
                 type="primary"
+                size="small"
                 @click="handleCheckOut(record)"
               >
                 退房

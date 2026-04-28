@@ -41,18 +41,19 @@
           </template>
           <span>房间管理</span>
         </a-menu-item>
-        <a-menu-item key="/check-in">
-          <template #icon>
-            <login-outlined />
-          </template>
-          <span>入住管理</span>
-        </a-menu-item>
       </a-menu>
     </a-layout-sider>
     <a-layout>
       <a-layout-header class="header">
         <div class="header-left">
-          <a-menu-toggle @click="collapsed = !collapsed" />
+          <a-button
+            type="text"
+            class="menu-toggle-btn"
+            @click="collapsed = !collapsed"
+          >
+            <menu-unfold-outlined v-if="collapsed" />
+            <menu-fold-outlined v-else />
+          </a-button>
           <a-breadcrumb class="breadcrumb">
             <a-breadcrumb-item v-for="item in breadcrumbs" :key="item.path">
               {{ item.name }}
@@ -62,11 +63,11 @@
         <div class="header-right">
           <a-dropdown>
             <a class="user-info">
-              <avatar :size="32">
+              <a-avatar :size="32">
                 <template #icon>
                   <user-outlined />
                 </template>
-              </avatar>
+              </a-avatar>
               <span class="username">{{ userStore.userInfo?.nickname || userStore.userInfo?.username }}</span>
               <down-outlined />
             </a>
@@ -107,7 +108,9 @@ import {
   LoginOutlined,
   UserOutlined,
   LogoutOutlined,
-  DownOutlined
+  DownOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined
 } from '@ant-design/icons-vue'
 import { logout } from '@/api/auth'
 import { useUserStore } from '@/store/user'
@@ -164,11 +167,6 @@ onMounted(() => {
 .sider {
   overflow: auto;
   height: 100vh;
-  position: fixed;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 100;
 }
 
 .logo {
@@ -213,6 +211,15 @@ onMounted(() => {
 
 .breadcrumb {
   margin: 0;
+}
+
+.menu-toggle-btn {
+  font-size: 18px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .header-right {
