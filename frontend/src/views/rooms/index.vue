@@ -237,7 +237,7 @@
           <a-input v-model:value="extendFormState.guestName" disabled />
         </a-form-item>
         <a-form-item label="当前入住时间">
-          <a-input v-model:value="formatTime(extendFormState.checkInTime)" disabled />
+          <a-input :value="formatTime(extendFormState.checkInTime)" disabled />
         </a-form-item>
         <a-form-item label="房间价格(元/天)">
           <a-input-number v-model:value="extendFormState.roomPrice" disabled />
