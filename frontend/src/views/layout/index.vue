@@ -9,11 +9,11 @@
     >
       <div class="logo">
         <template v-if="!collapsed">
-          <hotel-outlined class="logo-icon" />
+          <home-outlined class="logo-icon" />
           <span class="logo-text">酒店管理系统</span>
         </template>
         <template v-else>
-          <hotel-outlined class="logo-icon" />
+          <home-outlined class="logo-icon" />
         </template>
       </div>
       <a-menu
@@ -107,8 +107,7 @@ import {
   LoginOutlined,
   UserOutlined,
   LogoutOutlined,
-  DownOutlined,
-  HotelOutlined
+  DownOutlined
 } from '@ant-design/icons-vue'
 import { logout } from '@/api/auth'
 import { useUserStore } from '@/store/user'
