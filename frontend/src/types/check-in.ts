@@ -35,13 +35,13 @@ export interface CheckIn {
 }
 
 export interface CheckInForm {
-  roomId: number
-  roomTypeId: number
+  roomId?: number
+  roomTypeId?: number
   guestName: string
   idCard: string
   phone: string
   stayDays?: number
-  expectedCheckOutTime?: string
+  expectedCheckOutTime?: string | null
   roomPrice: number
   deposit: number
   remark: string

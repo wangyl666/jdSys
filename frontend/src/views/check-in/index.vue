@@ -282,7 +282,22 @@ const filteredCheckInList = computed(() => {
   return tabActiveKey.value === 'active' ? activeCheckInList.value : checkInList.value
 })
 
-const checkInFormState = reactive<CheckInForm & Partial<CheckIn>>({
+interface CheckInFormState {
+  roomId?: number
+  roomTypeId?: number
+  roomTypeName: string
+  guestName: string
+  idCard: string
+  phone: string
+  stayDays: number
+  expectedCheckOutTime?: Dayjs | null
+  roomPrice: number
+  deposit: number
+  remark: string
+  guests: Guest[]
+}
+
+const checkInFormState = reactive<CheckInFormState>({
   roomId: undefined,
   roomTypeId: undefined,
   roomTypeName: '',
@@ -460,15 +475,23 @@ const handleCheckInSubmit = async () => {
     await checkInFormRef.value?.validate()
     modalLoading.value = true
 
-    const submitData = {
-      ...checkInFormState,
+    const submitData: CheckInForm = {
+      roomId: checkInFormState.roomId,
+      roomTypeId: checkInFormState.roomTypeId,
+      guestName: checkInFormState.guestName,
+      idCard: checkInFormState.idCard,
+      phone: checkInFormState.phone,
+      stayDays: checkInFormState.stayDays,
       expectedCheckOutTime: checkInFormState.expectedCheckOutTime 
-        ? (checkInFormState.expectedCheckOutTime as Dayjs).format('YYYY-MM-DD HH:mm:ss')
-        : undefined,
+        ? checkInFormState.expectedCheckOutTime.format('YYYY-MM-DD HH:mm:ss')
+        : null,
+      roomPrice: checkInFormState.roomPrice,
+      deposit: checkInFormState.deposit,
+      remark: checkInFormState.remark,
       guests: checkInFormState.guests?.filter(g => g.name.trim() !== '')
     }
 
-    await checkIn(submitData as CheckInForm)
+    await checkIn(submitData)
     message.success('入住登记成功')
 
     checkInModalVisible.value = false
