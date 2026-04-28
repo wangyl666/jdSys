@@ -3,6 +3,7 @@ package com.hotel.entity;
 import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class CheckIn {
@@ -16,7 +17,9 @@ public class CheckIn {
     private String idCard;
     private String phone;
     private LocalDateTime checkInTime;
+    private LocalDateTime expectedCheckOutTime;
     private LocalDateTime checkOutTime;
+    private Integer stayDays;
     private BigDecimal roomPrice;
     private BigDecimal totalAmount;
     private BigDecimal deposit;
@@ -25,4 +28,5 @@ public class CheckIn {
     private Long createBy;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+    private List<Guest> guests;
 }
