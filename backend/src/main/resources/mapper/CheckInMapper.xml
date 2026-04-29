@@ -13,9 +13,12 @@
         <result column="id_card" property="idCard"/>
         <result column="phone" property="phone"/>
         <result column="check_in_time" property="checkInTime"/>
+        <result column="expected_check_out_time" property="expectedCheckOutTime"/>
         <result column="check_out_time" property="checkOutTime"/>
+        <result column="stay_days" property="stayDays"/>
         <result column="room_price" property="roomPrice"/>
         <result column="total_amount" property="totalAmount"/>
+        <result column="refund_amount" property="refundAmount"/>
         <result column="deposit" property="deposit"/>
         <result column="status" property="status"/>
         <result column="remark" property="remark"/>
@@ -47,12 +50,12 @@
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO check_in (
             order_no, room_id, room_number, room_type_id, room_type_name,
-            guest_name, id_card, phone, check_in_time, check_out_time,
-            room_price, total_amount, deposit, status, remark, create_by, create_time, update_time
+            guest_name, id_card, phone, check_in_time, expected_check_out_time, check_out_time,
+            stay_days, room_price, total_amount, refund_amount, deposit, status, remark, create_by, create_time, update_time
         ) VALUES (
             #{orderNo}, #{roomId}, #{roomNumber}, #{roomTypeId}, #{roomTypeName},
-            #{guestName}, #{idCard}, #{phone}, #{checkInTime}, #{checkOutTime},
-            #{roomPrice}, #{totalAmount}, #{deposit}, #{status}, #{remark}, #{createBy}, NOW(), NOW()
+            #{guestName}, #{idCard}, #{phone}, #{checkInTime}, #{expectedCheckOutTime}, #{checkOutTime},
+            #{stayDays}, #{roomPrice}, #{totalAmount}, #{refundAmount}, #{deposit}, #{status}, #{remark}, #{createBy}, NOW(), NOW()
         )
     </insert>
 
@@ -67,9 +70,12 @@
             id_card = #{idCard},
             phone = #{phone},
             check_in_time = #{checkInTime},
+            expected_check_out_time = #{expectedCheckOutTime},
             check_out_time = #{checkOutTime},
+            stay_days = #{stayDays},
             room_price = #{roomPrice},
             total_amount = #{totalAmount},
+            refund_amount = #{refundAmount},
             deposit = #{deposit},
             status = #{status},
             remark = #{remark},

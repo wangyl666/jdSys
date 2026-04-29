@@ -9,11 +9,11 @@
     >
       <div class="logo">
         <template v-if="!collapsed">
-          <hotel-outlined class="logo-icon" />
+          <home-outlined class="logo-icon" />
           <span class="logo-text">酒店管理系统</span>
         </template>
         <template v-else>
-          <hotel-outlined class="logo-icon" />
+          <home-outlined class="logo-icon" />
         </template>
       </div>
       <a-menu
@@ -43,16 +43,23 @@
         </a-menu-item>
         <a-menu-item key="/check-in">
           <template #icon>
-            <login-outlined />
+            <file-text-outlined />
           </template>
-          <span>入住管理</span>
+          <span>订单管理</span>
         </a-menu-item>
       </a-menu>
     </a-layout-sider>
     <a-layout>
       <a-layout-header class="header">
         <div class="header-left">
-          <a-menu-toggle @click="collapsed = !collapsed" />
+          <a-button
+            type="text"
+            class="menu-toggle-btn"
+            @click="collapsed = !collapsed"
+          >
+            <menu-unfold-outlined v-if="collapsed" />
+            <menu-fold-outlined v-else />
+          </a-button>
           <a-breadcrumb class="breadcrumb">
             <a-breadcrumb-item v-for="item in breadcrumbs" :key="item.path">
               {{ item.name }}
@@ -62,11 +69,11 @@
         <div class="header-right">
           <a-dropdown>
             <a class="user-info">
-              <avatar :size="32">
+              <a-avatar :size="32">
                 <template #icon>
                   <user-outlined />
                 </template>
-              </avatar>
+              </a-avatar>
               <span class="username">{{ userStore.userInfo?.nickname || userStore.userInfo?.username }}</span>
               <down-outlined />
             </a>
@@ -108,7 +115,9 @@ import {
   UserOutlined,
   LogoutOutlined,
   DownOutlined,
-  HotelOutlined
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  FileTextOutlined
 } from '@ant-design/icons-vue'
 import { logout } from '@/api/auth'
 import { useUserStore } from '@/store/user'
@@ -160,16 +169,13 @@ onMounted(() => {
 <style scoped>
 .layout {
   min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .sider {
   overflow: auto;
   height: 100vh;
-  position: fixed;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 100;
 }
 
 .logo {
@@ -204,6 +210,7 @@ onMounted(() => {
   position: sticky;
   top: 0;
   z-index: 10;
+  flex-shrink: 0;
 }
 
 .header-left {
@@ -214,6 +221,15 @@ onMounted(() => {
 
 .breadcrumb {
   margin: 0;
+}
+
+.menu-toggle-btn {
+  font-size: 18px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .header-right {
@@ -245,15 +261,20 @@ onMounted(() => {
   min-height: 280px;
   border-radius: 8px;
   overflow: auto;
+  flex: 1;
 }
 
 .footer {
   text-align: center;
   color: #999;
+  flex-shrink: 0;
 }
 
 :deep(.ant-layout) {
   background: #f0f2f5;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 :deep(.ant-layout-sider) {

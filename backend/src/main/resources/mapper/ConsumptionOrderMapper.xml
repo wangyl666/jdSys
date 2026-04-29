@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hotel.mapper.ConsumptionOrderMapper">
+    
+    <resultMap id="ConsumptionOrderResultMap" type="com.hotel.entity.ConsumptionOrder">
+        <id column="id" property="id"/>
+        <result column="check_in_id" property="checkInId"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="type" property="type"/>
+        <result column="description" property="description"/>
+        <result column="amount" property="amount"/>
+        <result column="status" property="status"/>
+        <result column="refund_amount" property="refundAmount"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+    </resultMap>
+
+    <select id="selectAll" resultMap="ConsumptionOrderResultMap">
+        SELECT * FROM consumption_order ORDER BY create_time DESC
+    </select>
+
+    <select id="selectById" resultMap="ConsumptionOrderResultMap">
+        SELECT * FROM consumption_order WHERE id = #{id}
+    </select>
+
+    <select id="selectByOrderNo" resultMap="ConsumptionOrderResultMap">
+        SELECT * FROM consumption_order WHERE order_no = #{orderNo}
+    </select>
+
+    <select id="selectByCheckInId" resultMap="ConsumptionOrderResultMap">
+        SELECT * FROM consumption_order WHERE check_in_id = #{checkInId} ORDER BY create_time DESC
+    </select>
+
+    <select id="selectByCheckInIdAndStatus" resultMap="ConsumptionOrderResultMap">
+        SELECT * FROM consumption_order WHERE check_in_id = #{checkInId} AND status = #{status} ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO consumption_order (
+            check_in_id, order_no, type, description, amount, status, 
+            refund_amount, remark, create_by, create_time, update_time
+        ) VALUES (
+            #{checkInId}, #{orderNo}, #{type}, #{description}, #{amount}, #{status},
+            #{refundAmount}, #{remark}, #{createBy}, NOW(), NOW()
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE consumption_order SET 
+            check_in_id = #{checkInId},
+            order_no = #{orderNo},
+            type = #{type},
+            description = #{description},
+            amount = #{amount},
+            status = #{status},
+            refund_amount = #{refundAmount},
+            remark = #{remark},
+            create_by = #{createBy},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM consumption_order WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByCheckInId">
+        DELETE FROM consumption_order WHERE check_in_id = #{checkInId}
+    </delete>
+</mapper>
