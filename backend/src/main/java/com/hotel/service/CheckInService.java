@@ -39,11 +39,19 @@ public class CheckInService {
 
     public Result<List<CheckIn>> list() {
         List<CheckIn> list = checkInMapper.selectAll();
+        for (CheckIn checkIn : list) {
+            List<Guest> guests = guestMapper.selectByCheckInId(checkIn.getId());
+            checkIn.setGuests(guests);
+        }
         return Result.success(list);
     }
 
     public Result<List<CheckIn>> listActive() {
         List<CheckIn> list = checkInMapper.selectByStatus("入住中");
+        for (CheckIn checkIn : list) {
+            List<Guest> guests = guestMapper.selectByCheckInId(checkIn.getId());
+            checkIn.setGuests(guests);
+        }
         return Result.success(list);
     }
 
@@ -194,10 +202,26 @@ public class CheckInService {
         BigDecimal extendAmount = checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days));
         BigDecimal currentTotal = checkIn.getTotalAmount() != null ? checkIn.getTotalAmount() : BigDecimal.ZERO;
         checkIn.setTotalAmount(currentTotal.add(extendAmount));
+        
+        if (checkIn.getStayDays() != null) {
+            checkIn.setStayDays(checkIn.getStayDays() + days);
+        } else {
+            checkIn.setStayDays(days + 1);
+        }
+        
+        if (checkIn.getExpectedCheckOutTime() != null) {
+            checkIn.setExpectedCheckOutTime(checkIn.getExpectedCheckOutTime().plusDays(days));
+        } else {
+            LocalDateTime now = LocalDateTime.now();
+            checkIn.setExpectedCheckOutTime(now.plusDays(days));
+        }
+        
         checkIn.setUpdateTime(LocalDateTime.now());
         
         int result = checkInMapper.update(checkIn);
         if (result > 0) {
+            List<Guest> guests = guestMapper.selectByCheckInId(id);
+            checkIn.setGuests(guests);
             return Result.success("续住成功", checkIn);
         }
         return Result.error("续住失败");
