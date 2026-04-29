@@ -232,6 +232,39 @@ public class CheckInService {
         return Result.error("续住失败");
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public Result<CheckIn> lateCheckOut(Long id, int hours) {
+        CheckIn checkIn = checkInMapper.selectById(id);
+        if (checkIn == null) {
+            return Result.error("入住记录不存在");
+        }
+        
+        if (!"入住中".equals(checkIn.getStatus())) {
+            return Result.error("该记录不是入住中状态");
+        }
+        
+        BigDecimal lateAmount = BigDecimal.valueOf(hours * 20);
+        BigDecimal currentTotal = checkIn.getTotalAmount() != null ? checkIn.getTotalAmount() : BigDecimal.ZERO;
+        checkIn.setTotalAmount(currentTotal.add(lateAmount));
+        
+        if (checkIn.getExpectedCheckOutTime() != null) {
+            checkIn.setExpectedCheckOutTime(checkIn.getExpectedCheckOutTime().plusHours(hours));
+        } else {
+            LocalDateTime now = LocalDateTime.now();
+            checkIn.setExpectedCheckOutTime(now.plusHours(hours));
+        }
+        
+        checkIn.setUpdateTime(LocalDateTime.now());
+        
+        int result = checkInMapper.update(checkIn);
+        if (result > 0) {
+            List<Guest> guests = guestMapper.selectByCheckInId(id);
+            checkIn.setGuests(guests);
+            return Result.success("延迟退房成功", checkIn);
+        }
+        return Result.error("延迟退房失败");
+    }
+
     private String generateOrderNo() {
         String uuid = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
         return "CI" + System.currentTimeMillis() + uuid;

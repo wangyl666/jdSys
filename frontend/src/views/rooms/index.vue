@@ -504,6 +504,7 @@ const roomFormState = reactive<RoomForm & Partial<Room>>({
 interface CheckInFormState {
   roomId?: number
   roomTypeId?: number
+  roomNumber: string
   roomTypeName: string
   guestName: string
   idCard: string
@@ -519,6 +520,7 @@ interface CheckInFormState {
 const checkInFormState = reactive<CheckInFormState>({
   roomId: undefined,
   roomTypeId: undefined,
+  roomNumber: '',
   roomTypeName: '',
   guestName: '',
   idCard: '',
@@ -617,6 +619,7 @@ const resetRoomForm = () => {
 const resetCheckInForm = () => {
   checkInFormState.roomId = undefined
   checkInFormState.roomTypeId = undefined
+  checkInFormState.roomNumber = ''
   checkInFormState.roomTypeName = ''
   checkInFormState.guestName = ''
   checkInFormState.idCard = ''
@@ -745,6 +748,7 @@ const handleCheckInMenu = () => {
   const room = contextMenuRoom.value
   checkInFormState.roomId = room.id
   checkInFormState.roomTypeId = room.roomTypeId
+  checkInFormState.roomNumber = room.roomNumber
   checkInFormState.roomTypeName = room.roomTypeName
   checkInFormState.roomPrice = room.price
   checkInModalVisible.value = true

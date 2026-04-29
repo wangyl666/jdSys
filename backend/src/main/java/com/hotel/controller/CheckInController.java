@@ -54,4 +54,13 @@ public class CheckInController {
         }
         return checkInService.extend(id, days);
     }
+
+    @PostMapping("/{id}/late-check-out")
+    public Result<CheckIn> lateCheckOut(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
+        Integer hours = params.get("hours");
+        if (hours == null || hours <= 0) {
+            return Result.error("延迟退房小时数必须大于0");
+        }
+        return checkInService.lateCheckOut(id, hours);
+    }
 }
