@@ -28,3 +28,7 @@ export function cancelCheckIn(id: number) {
 export function extendCheckIn(id: number, days: number) {
   return request.post<CheckIn>(`/check-ins/${id}/extend`, { days })
 }
+
+export function lateCheckOut(id: number, hours: number) {
+  return request.post<CheckIn>(`/check-ins/${id}/late-check-out`, { hours })
+}

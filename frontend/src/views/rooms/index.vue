@@ -47,9 +47,20 @@
               </div>
               <div class="room-hover-info" v-if="hoveredRoom?.id === room.id && room.status === '入住'">
                 <div class="guest-info">
-                  <div class="guest-name">{{ getCheckInInfo(room.id)?.guestName }}</div>
+                  <div class="guest-name">
+                    <span style="font-weight: bold;">主客人:</span> {{ getCheckInInfo(room.id)?.guestName }}
+                  </div>
                   <div class="check-in-time">
                     入住时间: {{ formatTime(getCheckInInfo(room.id)?.checkInTime) }}
+                  </div>
+                  <div class="expected-check-out-time">
+                    预计退房: {{ formatTime(getCheckInInfo(room.id)?.expectedCheckOutTime) }}
+                  </div>
+                  <div v-if="getCheckInInfo(room.id)?.guests && getCheckInInfo(room.id)?.guests?.length > 0" class="companions-info">
+                    <div style="font-weight: bold; margin-bottom: 4px;">同住人:</div>
+                    <div v-for="(guest, index) in getCheckInInfo(room.id)?.guests" :key="index" class="companion-item">
+                      {{ guest.name }}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -82,6 +93,14 @@
         <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="extend">
           <clock-circle-outlined />
           续住
+        </a-menu-item>
+        <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="lateCheckOut">
+          <clock-circle-outlined />
+          延迟退房
+        </a-menu-item>
+        <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="viewDetail">
+          <eye-outlined />
+          查看入住信息
         </a-menu-item>
         <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="cancel">
           <close-outlined />
@@ -226,7 +245,7 @@
             <a-form-item label="预计退房日期" name="expectedCheckOutTime">
               <a-date-picker
                 v-model:value="checkInFormState.expectedCheckOutTime"
-                :show-time="{ defaultValue: dayjs('00:00:00', 'HH:mm:ss') }"
+                :show-time="{ defaultValue: dayjs('14:00:00', 'HH:mm:ss') }"
                 format="YYYY-MM-DD HH:mm"
                 placeholder="请选择预计退房日期"
                 style="width: 100%"
@@ -316,6 +335,40 @@
     </a-modal>
 
     <a-modal
+      v-model:open="lateCheckOutModalVisible"
+      title="延迟退房"
+      ok-text="确认延迟退房"
+      :confirm-loading="modalLoading"
+      @ok="handleLateCheckOutSubmit"
+      @cancel="handleLateCheckOutCancel"
+    >
+      <a-form
+        ref="lateCheckOutFormRef"
+        :model="lateCheckOutFormState"
+        layout="vertical"
+        label-col="{ span: 6 }"
+        wrapper-col="{ span: 18 }"
+      >
+        <a-form-item label="房间号">
+          <a-input v-model:value="lateCheckOutFormState.roomNumber" disabled />
+        </a-form-item>
+        <a-form-item label="客人姓名">
+          <a-input v-model:value="lateCheckOutFormState.guestName" disabled />
+        </a-form-item>
+        <a-form-item label="当前预计退房时间">
+          <a-input :value="formatTime(lateCheckOutFormState.expectedCheckOutTime)" disabled />
+        </a-form-item>
+        <a-form-item label="延迟退房小时数">
+          <a-input-number v-model:value="lateCheckOutFormState.lateHours" :min="1" :precision="0" placeholder="请输入延迟退房小时数" style="width: 100%" @change="handleLateHoursChange" />
+        </a-form-item>
+        <a-form-item label="延迟退房费用">
+          <a-input :value="`¥${lateCheckOutFormState.lateHours * 20}`" disabled />
+          <span style="color: #999; font-size: 12px;">(20元/小时)</span>
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
       v-model:open="detailModalVisible"
       title="入住详情"
       :footer="null"
@@ -370,13 +423,14 @@ import {
   EditOutlined,
   DeleteOutlined,
   CloseOutlined,
-  ClockCircleOutlined
+  ClockCircleOutlined,
+  EyeOutlined
 } from '@ant-design/icons-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table'
 import { getRoomList, addRoom, updateRoom, deleteRoom } from '@/api/room'
 import { getRoomTypeList } from '@/api/room-type'
-import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn, extendCheckIn, getCheckInById } from '@/api/check-in'
+import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn, extendCheckIn, getCheckInById, lateCheckOut } from '@/api/check-in'
 import type { Room, RoomForm } from '@/types/room'
 import type { RoomType } from '@/types/room-type'
 import type { CheckIn, CheckInForm, Guest } from '@/types/check-in'
@@ -483,6 +537,17 @@ const extendFormState = reactive({
   extendDays: 1
 })
 
+const lateCheckOutModalVisible = ref(false)
+const lateCheckOutFormRef = ref<FormInstance>()
+
+const lateCheckOutFormState = reactive({
+  checkInId: undefined as number | undefined,
+  roomNumber: '',
+  guestName: '',
+  expectedCheckOutTime: '',
+  lateHours: 1
+})
+
 const roomRules = {
   roomNumber: [{ required: true, message: '请输入房间号', trigger: 'blur' }],
   roomTypeId: [{ required: true, message: '请选择房型', trigger: 'change' }]
@@ -569,10 +634,18 @@ const resetExtendForm = () => {
   extendFormState.extendDays = 1
 }
 
+const resetLateCheckOutForm = () => {
+  lateCheckOutFormState.checkInId = undefined
+  lateCheckOutFormState.roomNumber = ''
+  lateCheckOutFormState.guestName = ''
+  lateCheckOutFormState.expectedCheckOutTime = ''
+  lateCheckOutFormState.lateHours = 1
+}
+
 const handleStayDaysChange = (value: number | null) => {
   if (value && value > 0) {
     const now = dayjs()
-    checkInFormState.expectedCheckOutTime = now.add(value, 'day')
+    checkInFormState.expectedCheckOutTime = now.add(value, 'day').hour(14).minute(0).second(0)
   }
 }
 
@@ -582,6 +655,10 @@ const handleExpectedCheckOutTimeChange = (value: Dayjs | null) => {
     const diff = value.diff(now, 'day')
     checkInFormState.stayDays = diff > 0 ? diff : 1
   }
+}
+
+const handleLateHoursChange = () => {
+  // 这个函数目前不需要做任何事情，因为费用是实时计算的
 }
 
 const addGuest = () => {
@@ -638,6 +715,12 @@ const handleMenuClick = ({ key }: { key: string }) => {
       break
     case 'extend':
       handleExtendMenu()
+      break
+    case 'lateCheckOut':
+      handleLateCheckOutMenu()
+      break
+    case 'viewDetail':
+      handleViewDetailMenu()
       break
     case 'cancel':
       handleCancelMenu()
@@ -699,6 +782,32 @@ const handleExtendMenu = () => {
   extendFormState.roomPrice = checkInInfo.roomPrice
   extendFormState.extendDays = 1
   extendModalVisible.value = true
+}
+
+const handleLateCheckOutMenu = () => {
+  if (!contextMenuRoom.value) return
+  const checkInInfo = getCheckInInfo(contextMenuRoom.value.id)
+  if (!checkInInfo) {
+    message.error('未找到入住记录')
+    return
+  }
+  lateCheckOutFormState.checkInId = checkInInfo.id
+  lateCheckOutFormState.roomNumber = checkInInfo.roomNumber
+  lateCheckOutFormState.guestName = checkInInfo.guestName
+  lateCheckOutFormState.expectedCheckOutTime = checkInInfo.expectedCheckOutTime || ''
+  lateCheckOutFormState.lateHours = 1
+  lateCheckOutModalVisible.value = true
+}
+
+const handleViewDetailMenu = () => {
+  if (!contextMenuRoom.value) return
+  const checkInInfo = getCheckInInfo(contextMenuRoom.value.id)
+  if (!checkInInfo) {
+    message.error('未找到入住记录')
+    return
+  }
+  currentDetail.value = checkInInfo
+  detailModalVisible.value = true
 }
 
 const handleCancelMenu = () => {
@@ -856,6 +965,27 @@ const handleExtendSubmit = async () => {
 const handleExtendCancel = () => {
   extendModalVisible.value = false
   resetExtendForm()
+}
+
+const handleLateCheckOutSubmit = async () => {
+  try {
+    modalLoading.value = true
+
+    await lateCheckOut(lateCheckOutFormState.checkInId!, lateCheckOutFormState.lateHours)
+    message.success(`延迟退房成功，费用: ¥${lateCheckOutFormState.lateHours * 20}`)
+
+    lateCheckOutModalVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error('延迟退房失败:', error)
+  } finally {
+    modalLoading.value = false
+  }
+}
+
+const handleLateCheckOutCancel = () => {
+  lateCheckOutModalVisible.value = false
+  resetLateCheckOutForm()
 }
 
 const fetchData = async () => {
@@ -1032,17 +1162,29 @@ onUnmounted(() => {
 .guest-info {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .guest-name {
-  font-size: 16px;
-  font-weight: bold;
+  font-size: 14px;
 }
 
-.check-in-time {
+.check-in-time,
+.expected-check-out-time {
   font-size: 12px;
   color: #ccc;
+}
+
+.companions-info {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.companion-item {
+  font-size: 12px;
+  color: #ccc;
+  margin-left: 8px;
 }
 
 .context-menu {
