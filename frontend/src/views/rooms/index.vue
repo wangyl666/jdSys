@@ -100,6 +100,11 @@
           <close-outlined />
           取消入住
         </a-menu-item>
+        <a-menu-divider v-if="contextMenuRoom?.status === '入住'" />
+        <a-menu-item v-if="contextMenuRoom?.status === '入住'" key="consumption">
+          <coffee-outlined />
+          创建消费订单
+        </a-menu-item>
         <a-menu-divider />
         <a-menu-item key="edit">
           <edit-outlined />
@@ -413,6 +418,69 @@
         </template>
       </a-table>
     </a-modal>
+
+    <a-modal
+      v-model:open="consumptionModalVisible"
+      title="创建消费订单"
+      ok-text="确认创建"
+      :confirm-loading="modalLoading"
+      :width="500"
+      @ok="handleConsumptionOrderSubmit"
+      @cancel="handleConsumptionOrderCancel"
+    >
+      <a-form
+        ref="consumptionFormRef"
+        :model="consumptionFormState"
+        :rules="consumptionRules"
+        layout="vertical"
+        label-col="{ span: 6 }"
+        wrapper-col="{ span: 18 }"
+      >
+        <a-form-item label="房间号" name="roomNumber">
+          <a-input :value="currentCheckIn?.roomNumber" disabled />
+        </a-form-item>
+        <a-form-item label="客人姓名" name="guestName">
+          <a-input :value="currentCheckIn?.guestName" disabled />
+        </a-form-item>
+        <a-form-item label="消费类型" name="type">
+          <a-select
+            v-model:value="consumptionFormState.type"
+            placeholder="请选择消费类型"
+            style="width: 100%"
+          >
+            <a-select-option
+              v-for="item in consumptionTypes"
+              :key="item.value"
+              :value="item.value"
+            >
+              {{ item.label }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="消费描述" name="description">
+          <a-input 
+            v-model:value="consumptionFormState.description" 
+            placeholder="请输入消费描述" 
+          />
+        </a-form-item>
+        <a-form-item label="消费金额(元)" name="amount">
+          <a-input-number 
+            v-model:value="consumptionFormState.amount" 
+            :min="0" 
+            :precision="2" 
+            placeholder="请输入消费金额" 
+            style="width: 100%" 
+          />
+        </a-form-item>
+        <a-form-item label="备注" name="remark">
+          <a-textarea 
+            v-model:value="consumptionFormState.remark" 
+            placeholder="请输入备注信息" 
+            :rows="2" 
+          />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
@@ -427,16 +495,18 @@ import {
   DeleteOutlined,
   CloseOutlined,
   ClockCircleOutlined,
-  EyeOutlined
+  EyeOutlined,
+  CoffeeOutlined
 } from '@ant-design/icons-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table'
 import { getRoomList, addRoom, updateRoom, deleteRoom } from '@/api/room'
 import { getRoomTypeList } from '@/api/room-type'
 import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn, extendCheckIn, getCheckInById, lateCheckOut } from '@/api/check-in'
+import { createConsumptionOrder } from '@/api/consumption-order'
 import type { Room, RoomForm } from '@/types/room'
 import type { RoomType } from '@/types/room-type'
-import type { CheckIn, CheckInForm, Guest } from '@/types/check-in'
+import type { CheckIn, CheckInForm, Guest, ConsumptionOrderForm } from '@/types/check-in'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 
@@ -456,6 +526,7 @@ const editId = ref<number | null>(null)
 const roomFormRef = ref<FormInstance>()
 const checkInFormRef = ref<FormInstance>()
 const extendFormRef = ref<FormInstance>()
+const consumptionFormRef = ref<FormInstance>()
 
 const roomList = ref<Room[]>([])
 const roomTypeList = ref<RoomType[]>([])
@@ -466,6 +537,8 @@ const hoveredRoom = ref<Room | null>(null)
 const contextMenuRoom = ref<Room | null>(null)
 const contextMenuPosition = ref({ x: 0, y: 0 })
 const currentDetail = ref<CheckIn | null>(null)
+const currentCheckIn = ref<CheckIn | null>(null)
+const consumptionModalVisible = ref(false)
 
 const filteredRoomList = computed(() => {
   if (!statusFilter.value) {
@@ -554,6 +627,22 @@ const lateCheckOutFormState = reactive({
   lateHours: 1
 })
 
+interface ConsumptionFormState {
+  checkInId: number | undefined
+  type: string
+  description: string
+  amount: number
+  remark: string
+}
+
+const consumptionFormState = reactive<ConsumptionFormState>({
+  checkInId: undefined,
+  type: '',
+  description: '',
+  amount: 0,
+  remark: ''
+})
+
 const roomRules = {
   roomNumber: [{ required: true, message: '请输入房间号', trigger: 'blur' }],
   roomTypeId: [{ required: true, message: '请选择房型', trigger: 'change' }]
@@ -562,6 +651,22 @@ const roomRules = {
 const checkInRules = {
   guestName: [{ required: true, message: '请输入客人姓名', trigger: 'blur' }]
 }
+
+const consumptionRules = {
+  type: [{ required: true, message: '请选择消费类型', trigger: 'change' }],
+  description: [{ required: true, message: '请输入消费描述', trigger: 'blur' }],
+  amount: [{ required: true, message: '请输入消费金额', trigger: 'blur' }]
+}
+
+const consumptionTypes = [
+  { value: '餐饮', label: '餐饮' },
+  { value: '洗衣', label: '洗衣' },
+  { value: '迷你吧', label: '迷你吧' },
+  { value: '电话', label: '电话' },
+  { value: '宽带', label: '宽带' },
+  { value: '停车', label: '停车' },
+  { value: '其他', label: '其他' }
+]
 
 const guestColumns: ColumnsType<Guest> = [
   { title: '姓名', dataIndex: 'name', key: 'name' },
@@ -648,6 +753,14 @@ const resetLateCheckOutForm = () => {
   lateCheckOutFormState.guestName = ''
   lateCheckOutFormState.expectedCheckOutTime = ''
   lateCheckOutFormState.lateHours = 1
+}
+
+const resetConsumptionForm = () => {
+  consumptionFormState.checkInId = undefined
+  consumptionFormState.type = ''
+  consumptionFormState.description = ''
+  consumptionFormState.amount = 0
+  consumptionFormState.remark = ''
 }
 
 const handleStayDaysChange = (value: number | null) => {
@@ -751,6 +864,9 @@ const handleMenuClick = ({ key }: { key: string }) => {
       break
     case 'cancel':
       handleCancelMenu()
+      break
+    case 'consumption':
+      handleCreateConsumptionOrder()
       break
     case 'edit':
       handleEditMenu()
@@ -905,6 +1021,49 @@ const handleDeleteMenu = () => {
       }
     }
   })
+}
+
+const handleCreateConsumptionOrder = () => {
+  if (!contextMenuRoom.value) return
+  const checkInInfo = getCheckInInfo(contextMenuRoom.value.id)
+  if (!checkInInfo) {
+    message.error('未找到入住记录')
+    return
+  }
+  resetConsumptionForm()
+  currentCheckIn.value = checkInInfo
+  consumptionFormState.checkInId = checkInInfo.id
+  consumptionModalVisible.value = true
+}
+
+const handleConsumptionOrderSubmit = async () => {
+  try {
+    await consumptionFormRef.value?.validate()
+    modalLoading.value = true
+
+    const submitData: ConsumptionOrderForm = {
+      checkInId: consumptionFormState.checkInId!,
+      type: consumptionFormState.type,
+      description: consumptionFormState.description,
+      amount: consumptionFormState.amount,
+      remark: consumptionFormState.remark
+    }
+
+    await createConsumptionOrder(submitData)
+    message.success('创建消费订单成功')
+
+    consumptionModalVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error('创建消费订单失败:', error)
+  } finally {
+    modalLoading.value = false
+  }
+}
+
+const handleConsumptionOrderCancel = () => {
+  consumptionModalVisible.value = false
+  resetConsumptionForm()
 }
 
 const handleAdd = () => {
