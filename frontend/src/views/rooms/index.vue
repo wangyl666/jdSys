@@ -702,7 +702,26 @@ const handleMouseLeave = () => {
 
 const handleContextMenu = (event: MouseEvent, room: Room) => {
   contextMenuRoom.value = room
-  contextMenuPosition.value = { x: event.clientX, y: event.clientY }
+  
+  const menuWidth = 200
+  const menuHeight = 400
+  const padding = 10
+  
+  let x = event.clientX
+  let y = event.clientY
+  
+  if (x + menuWidth > window.innerWidth) {
+    x = window.innerWidth - menuWidth - padding
+  }
+  
+  if (y + menuHeight > window.innerHeight) {
+    y = window.innerHeight - menuHeight - padding
+  }
+  
+  if (x < padding) x = padding
+  if (y < padding) y = padding
+  
+  contextMenuPosition.value = { x, y }
   contextMenuVisible.value = true
 }
 

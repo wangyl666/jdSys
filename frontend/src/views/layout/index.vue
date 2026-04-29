@@ -162,6 +162,8 @@ onMounted(() => {
 <style scoped>
 .layout {
   min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .sider {
@@ -201,6 +203,7 @@ onMounted(() => {
   position: sticky;
   top: 0;
   z-index: 10;
+  flex-shrink: 0;
 }
 
 .header-left {
@@ -251,15 +254,20 @@ onMounted(() => {
   min-height: 280px;
   border-radius: 8px;
   overflow: auto;
+  flex: 1;
 }
 
 .footer {
   text-align: center;
   color: #999;
+  flex-shrink: 0;
 }
 
 :deep(.ant-layout) {
   background: #f0f2f5;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 :deep(.ant-layout-sider) {
