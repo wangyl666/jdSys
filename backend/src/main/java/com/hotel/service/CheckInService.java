@@ -2,9 +2,11 @@ package com.hotel.service;
 
 import com.hotel.common.Result;
 import com.hotel.entity.CheckIn;
+import com.hotel.entity.Guest;
 import com.hotel.entity.Room;
 import com.hotel.entity.RoomType;
 import com.hotel.mapper.CheckInMapper;
+import com.hotel.mapper.GuestMapper;
 import com.hotel.mapper.RoomMapper;
 import com.hotel.mapper.RoomTypeMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -24,6 +27,9 @@ public class CheckInService {
 
     @Autowired
     private CheckInMapper checkInMapper;
+
+    @Autowired
+    private GuestMapper guestMapper;
 
     @Autowired
     private RoomMapper roomMapper;
@@ -46,6 +52,8 @@ public class CheckInService {
         if (checkIn == null) {
             return Result.error("入住记录不存在");
         }
+        List<Guest> guests = guestMapper.selectByCheckInId(id);
+        checkIn.setGuests(guests);
         return Result.success(checkIn);
     }
 
@@ -75,6 +83,15 @@ public class CheckInService {
             }
         }
         
+        if (checkIn.getStayDays() == null || checkIn.getStayDays() <= 0) {
+            checkIn.setStayDays(1);
+        }
+        
+        if (checkIn.getExpectedCheckOutTime() == null) {
+            LocalDateTime checkInTime = LocalDateTime.now();
+            checkIn.setExpectedCheckOutTime(checkInTime.plusDays(checkIn.getStayDays()));
+        }
+        
         checkIn.setRoomNumber(room.getRoomNumber());
         checkIn.setOrderNo(generateOrderNo());
         checkIn.setCheckInTime(LocalDateTime.now());
@@ -90,6 +107,14 @@ public class CheckInService {
         int result = checkInMapper.insert(checkIn);
         if (result > 0) {
             roomMapper.updateStatus(room.getId(), "入住");
+            
+            if (!CollectionUtils.isEmpty(checkIn.getGuests())) {
+                for (Guest guest : checkIn.getGuests()) {
+                    guest.setCheckInId(checkIn.getId());
+                }
+                guestMapper.batchInsert(checkIn.getGuests());
+            }
+            
             return Result.success("入住登记成功", checkIn);
         }
         return Result.error("入住登记失败");
@@ -153,6 +178,29 @@ public class CheckInService {
             return Result.success("取消成功", null);
         }
         return Result.error("取消失败");
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Result<CheckIn> extend(Long id, int days) {
+        CheckIn checkIn = checkInMapper.selectById(id);
+        if (checkIn == null) {
+            return Result.error("入住记录不存在");
+        }
+        
+        if (!"入住中".equals(checkIn.getStatus())) {
+            return Result.error("该记录不是入住中状态");
+        }
+        
+        BigDecimal extendAmount = checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days));
+        BigDecimal currentTotal = checkIn.getTotalAmount() != null ? checkIn.getTotalAmount() : BigDecimal.ZERO;
+        checkIn.setTotalAmount(currentTotal.add(extendAmount));
+        checkIn.setUpdateTime(LocalDateTime.now());
+        
+        int result = checkInMapper.update(checkIn);
+        if (result > 0) {
+            return Result.success("续住成功", checkIn);
+        }
+        return Result.error("续住失败");
     }
 
     private String generateOrderNo() {
