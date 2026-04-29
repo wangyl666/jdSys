@@ -83,7 +83,13 @@
         </a-form-item>
       </a-form>
 
-      <a-table :columns="columns" :data-source="filteredCheckInList" :loading="loading" row-key="id" :pagination="{ pageSize: 10 }">
+      <a-table 
+        :columns="columns" 
+        :data-source="filteredCheckInList" 
+        :loading="loading" 
+        row-key="id" 
+        :scroll="{ x: 1850 }"
+        :pagination="{ pageSize: 10 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
             <a-space>
@@ -432,23 +438,23 @@ const checkInRules = {
 }
 
 const columns: ColumnsType<CheckIn> = [
-  { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 200, fixed: 'left' },
-  { title: '房间号', dataIndex: 'roomNumber', key: 'roomNumber', width: 100 },
-  { title: '房型', dataIndex: 'roomTypeName', key: 'roomTypeName', width: 100 },
+  { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 220, fixed: 'left' },
+  { title: '房间号', dataIndex: 'roomNumber', key: 'roomNumber', width: 90 },
+  { title: '房型', dataIndex: 'roomTypeName', key: 'roomTypeName', width: 110 },
   { title: '主入住人', dataIndex: 'guestName', key: 'guestName', width: 100 },
-  { title: '联系电话', dataIndex: 'phone', key: 'phone', width: 120 },
-  { title: '入住时间', key: 'checkInTime', width: 160 },
-  { title: '预计退房时间', key: 'expectedCheckOutTime', width: 160,
+  { title: '联系电话', dataIndex: 'phone', key: 'phone', width: 130 },
+  { title: '入住时间', key: 'checkInTime', width: 170 },
+  { title: '预计退房时间', key: 'expectedCheckOutTime', width: 170,
     customRender: ({ record }) => {
       return record.expectedCheckOutTime ? formatTime(record.expectedCheckOutTime) : '-'
     }
   },
-  { title: '退房时间', key: 'checkOutTime', width: 160 },
-  { title: '房价', key: 'roomPrice', width: 100 },
-  { title: '消费总金额', key: 'totalAmount', width: 120 },
-  { title: '退款金额', key: 'refundAmount', width: 100 },
+  { title: '退房时间', key: 'checkOutTime', width: 170 },
+  { title: '房价', key: 'roomPrice', width: 110 },
+  { title: '消费总金额', key: 'totalAmount', width: 130 },
+  { title: '退款金额', key: 'refundAmount', width: 110 },
   { title: '状态', key: 'status', width: 90 },
-  { title: '操作', key: 'action', width: 200, fixed: 'right' }
+  { title: '操作', key: 'action', width: 210, fixed: 'right' }
 ]
 
 const guestColumns: ColumnsType<Guest> = [
