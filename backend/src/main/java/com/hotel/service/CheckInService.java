@@ -100,6 +100,11 @@ public class CheckInService {
             checkIn.setExpectedCheckOutTime(checkInTime.plusDays(checkIn.getStayDays()));
         }
         
+        if (checkIn.getRoomPrice() != null && checkIn.getStayDays() != null) {
+            BigDecimal totalAmount = checkIn.getRoomPrice().multiply(BigDecimal.valueOf(checkIn.getStayDays()));
+            checkIn.setTotalAmount(totalAmount);
+        }
+        
         checkIn.setRoomNumber(room.getRoomNumber());
         checkIn.setOrderNo(generateOrderNo());
         checkIn.setCheckInTime(LocalDateTime.now());

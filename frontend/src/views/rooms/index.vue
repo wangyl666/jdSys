@@ -741,6 +741,7 @@ const handleMenuClick = ({ key }: { key: string }) => {
 
 const handleCheckInMenu = () => {
   if (!contextMenuRoom.value) return
+  resetCheckInForm()
   const room = contextMenuRoom.value
   checkInFormState.roomId = room.id
   checkInFormState.roomTypeId = room.roomTypeId
