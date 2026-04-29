@@ -368,6 +368,35 @@
         row-key="id"
         :scroll="{ x: 1100 }"
       >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'amount'">
+            ¥{{ record.amount }}
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="getConsumptionStatusColor(record.status)">
+              {{ record.status }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'refundAmount'">
+            {{ record.refundAmount && record.refundAmount > 0 ? `¥${record.refundAmount}` : '-' }}
+          </template>
+          <template v-else-if="column.key === 'createTime'">
+            {{ formatTime(record.createTime) }}
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button
+                v-if="record.status === '已创建'"
+                type="link"
+                size="small"
+                danger
+                @click="handleCancelConsumptionOrder(record)"
+              >
+                取消退款
+              </a-button>
+            </a-space>
+          </template>
+        </template>
       </a-table>
     </a-modal>
 
@@ -438,13 +467,13 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { message, Modal, Dropdown, Menu } from 'ant-design-vue'
-import { PlusOutlined, DeleteOutlined, SearchOutlined, ReloadOutlined, CoffeeOutlined, EditOutlined, CloseCircleOutlined } from '@ant-design/icons-vue'
+import { message, Modal } from 'ant-design-vue'
+import { PlusOutlined, DeleteOutlined, SearchOutlined, ReloadOutlined, CoffeeOutlined, CloseCircleOutlined } from '@ant-design/icons-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table'
 import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn, getCheckInById } from '@/api/check-in'
 import { getRoomListByStatus, getRoomById } from '@/api/room'
-import { createConsumptionOrder, cancelConsumptionOrder, getConsumptionOrdersByCheckInId } from '@/api/consumption-order'
+import { createConsumptionOrder, cancelConsumptionOrder } from '@/api/consumption-order'
 import type { CheckIn, CheckInForm, Guest, ConsumptionOrder, ConsumptionOrderForm } from '@/types/check-in'
 import type { Room } from '@/types/room'
 import dayjs from 'dayjs'
@@ -464,7 +493,6 @@ const activeCheckInList = ref<CheckIn[]>([])
 const availableRoomList = ref<Room[]>([])
 const currentDetail = ref<CheckIn | null>(null)
 const currentCheckIn = ref<CheckIn | null>(null)
-const consumptionOrderList = ref<ConsumptionOrder[]>([])
 
 interface SearchForm {
   orderNo: string
@@ -612,33 +640,11 @@ const consumptionColumns: ColumnsType<ConsumptionOrder> = [
   { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 200 },
   { title: '消费类型', dataIndex: 'type', key: 'type', width: 100 },
   { title: '描述', dataIndex: 'description', key: 'description', width: 200 },
-  { title: '金额', dataIndex: 'amount', key: 'amount', width: 100,
-    customRender: ({ record }) => `¥${record.amount}`
-  },
-  { title: '状态', key: 'status', width: 100,
-    customRender: ({ record }) => (
-      <a-tag color={getConsumptionStatusColor(record.status)}>
-        {record.status}
-      </a-tag>
-    )
-  },
-  { title: '退款金额', dataIndex: 'refundAmount', key: 'refundAmount', width: 100,
-    customRender: ({ record }) => record.refundAmount && record.refundAmount > 0 ? `¥${record.refundAmount}` : '-'
-  },
-  { title: '创建时间', key: 'createTime', width: 170,
-    customRender: ({ record }) => formatTime(record.createTime)
-  },
-  { title: '操作', key: 'action', width: 120,
-    customRender: ({ record }) => (
-      <a-space>
-        {record.status === '已创建' && (
-          <a-button type="link" size="small" danger onClick={() => handleCancelConsumptionOrder(record)}>
-            取消退款
-          </a-button>
-        )}
-      </a-space>
-    )
-  }
+  { title: '金额', dataIndex: 'amount', key: 'amount', width: 100 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 100 },
+  { title: '退款金额', dataIndex: 'refundAmount', key: 'refundAmount', width: 100 },
+  { title: '创建时间', dataIndex: 'createTime', key: 'createTime', width: 170 },
+  { title: '操作', key: 'action', width: 120 }
 ]
 
 const getStatusColor = (status: string) => {
@@ -846,15 +852,6 @@ const handleCancelConsumptionOrder = (order: ConsumptionOrder) => {
       }
     }
   })
-}
-
-const loadConsumptionOrders = async (checkInId: number) => {
-  try {
-    const res = await getConsumptionOrdersByCheckInId(checkInId)
-    consumptionOrderList.value = res.data || []
-  } catch (error) {
-    console.error('获取消费订单失败:', error)
-  }
 }
 
 const getConsumptionStatusColor = (status: string) => {
