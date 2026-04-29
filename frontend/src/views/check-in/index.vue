@@ -88,7 +88,7 @@
         :data-source="filteredCheckInList" 
         :loading="loading" 
         row-key="id" 
-        :scroll="{ x: 1850 }"
+        :scroll="{ x: 2400 }"
         :pagination="{ pageSize: 10 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
@@ -714,8 +714,35 @@ const columns: ColumnsType<CheckIn> = [
   },
   { title: '退房时间', key: 'checkOutTime', width: 170 },
   { title: '房价', key: 'roomPrice', width: 110 },
-  { title: '消费总金额', key: 'totalAmount', width: 130 },
-  { title: '退款金额', key: 'refundAmount', width: 110 },
+  { title: '入住天数', key: 'stayDays', width: 100,
+    customRender: ({ record }) => {
+      return record.stayDays ? `${record.stayDays} 天` : '-'
+    }
+  },
+  { title: '房费总金额', key: 'totalAmount', width: 120,
+    customRender: ({ record }) => {
+      return record.totalAmount ? `¥${record.totalAmount}` : '-'
+    }
+  },
+  { title: '消费订单金额', key: 'consumptionTotal', width: 120,
+    customRender: ({ record }) => {
+      return record.consumptionTotal && record.consumptionTotal > 0 ? `¥${record.consumptionTotal}` : '-'
+    }
+  },
+  { title: '退款金额', key: 'refundAmount', width: 100,
+    customRender: ({ record }) => {
+      return record.refundAmount && record.refundAmount > 0 ? `¥${record.refundAmount}` : '-'
+    }
+  },
+  { title: '实际消费总金额', key: 'actualTotalAmount', width: 130,
+    customRender: ({ record }) => {
+      const totalAmount = record.totalAmount || 0
+      const consumptionTotal = record.consumptionTotal || 0
+      const refundAmount = record.refundAmount || 0
+      const actualTotal = totalAmount + consumptionTotal - refundAmount
+      return actualTotal > 0 ? `¥${actualTotal}` : '-'
+    }
+  },
   { title: '状态', key: 'status', width: 90 },
   { title: '操作', key: 'action', width: 210, fixed: 'right' }
 ]

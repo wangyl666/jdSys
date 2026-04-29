@@ -155,8 +155,9 @@ public class CheckInService {
         LocalDateTime checkOutTime = LocalDateTime.now();
         checkIn.setCheckOutTime(checkOutTime);
         
-        BigDecimal totalAmount = calculateTotalAmount(checkIn, checkOutTime);
-        checkIn.setTotalAmount(totalAmount);
+        CheckOutCalculation calculation = calculateTotalAmountAndDays(checkIn, checkOutTime);
+        checkIn.setTotalAmount(calculation.totalAmount);
+        checkIn.setStayDays((int) calculation.actualDays);
         
         if (refundAmount != null) {
             checkIn.setRefundAmount(refundAmount);
@@ -176,17 +177,28 @@ public class CheckInService {
         return Result.error("退房失败");
     }
     
-    private BigDecimal calculateTotalAmount(CheckIn checkIn, LocalDateTime checkOutTime) {
+    private static class CheckOutCalculation {
+        BigDecimal totalAmount;
+        long actualDays;
+        
+        CheckOutCalculation(BigDecimal totalAmount, long actualDays) {
+            this.totalAmount = totalAmount;
+            this.actualDays = actualDays;
+        }
+    }
+    
+    private CheckOutCalculation calculateTotalAmountAndDays(CheckIn checkIn, LocalDateTime checkOutTime) {
         LocalDateTime checkInTime = checkIn.getCheckInTime();
         
         long days = ChronoUnit.DAYS.between(checkInTime.toLocalDate(), checkOutTime.toLocalDate());
+        long actualDays = days;
         
         if (days == 0) {
             int checkOutHour = checkOutTime.getHour();
             if (checkOutHour < 18) {
-                return BigDecimal.ZERO;
+                return new CheckOutCalculation(BigDecimal.ZERO, 0);
             } else {
-                return checkIn.getRoomPrice();
+                return new CheckOutCalculation(checkIn.getRoomPrice(), 1);
             }
         }
         
@@ -195,17 +207,31 @@ public class CheckInService {
             LocalDateTime expectedCheckOutDate = expectedCheckOutTime.toLocalDate().atTime(18, 0);
             
             if (checkOutTime.isBefore(expectedCheckOutDate)) {
-                return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days));
+                return new CheckOutCalculation(
+                    checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days)), 
+                    days
+                );
             } else {
-                return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days + 1));
+                actualDays = days + 1;
+                return new CheckOutCalculation(
+                    checkIn.getRoomPrice().multiply(BigDecimal.valueOf(actualDays)), 
+                    actualDays
+                );
             }
         }
         
         int checkOutHour = checkOutTime.getHour();
         if (checkOutHour < 18) {
-            return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days));
+            return new CheckOutCalculation(
+                checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days)), 
+                days
+            );
         } else {
-            return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days + 1));
+            actualDays = days + 1;
+            return new CheckOutCalculation(
+                checkIn.getRoomPrice().multiply(BigDecimal.valueOf(actualDays)), 
+                actualDays
+            );
         }
     }
 
