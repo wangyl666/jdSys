@@ -325,11 +325,20 @@
         <a-form-item label="当前入住时间">
           <a-input :value="formatTime(extendFormState.checkInTime)" disabled />
         </a-form-item>
+        <a-form-item label="当前预计退房时间">
+          <a-input :value="formatTime(extendFormState.expectedCheckOutTime)" disabled />
+        </a-form-item>
         <a-form-item label="房间价格(元/天)">
           <a-input-number v-model:value="extendFormState.roomPrice" disabled />
         </a-form-item>
         <a-form-item label="续住天数">
           <a-input-number v-model:value="extendFormState.extendDays" :min="1" :precision="0" placeholder="请输入续住天数" style="width: 100%" />
+        </a-form-item>
+        <a-form-item label="续住后预计退房时间">
+          <a-input :value="extendFormState.expectedCheckOutTime ? dayjs(extendFormState.expectedCheckOutTime).add(extendFormState.extendDays, 'day').format('YYYY-MM-DD HH:mm') : '-'" disabled />
+        </a-form-item>
+        <a-form-item label="续住费用">
+          <a-input :value="`¥${extendFormState.extendDays * extendFormState.roomPrice}`" disabled />
         </a-form-item>
       </a-form>
     </a-modal>
@@ -533,6 +542,7 @@ const extendFormState = reactive({
   roomNumber: '',
   guestName: '',
   checkInTime: '',
+  expectedCheckOutTime: '',
   roomPrice: 0,
   extendDays: 1
 })
@@ -630,6 +640,7 @@ const resetExtendForm = () => {
   extendFormState.roomNumber = ''
   extendFormState.guestName = ''
   extendFormState.checkInTime = ''
+  extendFormState.expectedCheckOutTime = ''
   extendFormState.roomPrice = 0
   extendFormState.extendDays = 1
 }
@@ -779,6 +790,7 @@ const handleExtendMenu = () => {
   extendFormState.roomNumber = checkInInfo.roomNumber
   extendFormState.guestName = checkInInfo.guestName
   extendFormState.checkInTime = checkInInfo.checkInTime
+  extendFormState.expectedCheckOutTime = checkInInfo.expectedCheckOutTime || ''
   extendFormState.roomPrice = checkInInfo.roomPrice
   extendFormState.extendDays = 1
   extendModalVisible.value = true
@@ -799,15 +811,22 @@ const handleLateCheckOutMenu = () => {
   lateCheckOutModalVisible.value = true
 }
 
-const handleViewDetailMenu = () => {
+const handleViewDetailMenu = async () => {
   if (!contextMenuRoom.value) return
   const checkInInfo = getCheckInInfo(contextMenuRoom.value.id)
   if (!checkInInfo) {
     message.error('未找到入住记录')
     return
   }
-  currentDetail.value = checkInInfo
-  detailModalVisible.value = true
+  try {
+    const res = await getCheckInById(checkInInfo.id)
+    currentDetail.value = res.data
+    detailModalVisible.value = true
+  } catch (error) {
+    console.error('获取入住详情失败:', error)
+    currentDetail.value = checkInInfo
+    detailModalVisible.value = true
+  }
 }
 
 const handleCancelMenu = () => {
