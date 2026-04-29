@@ -187,14 +187,24 @@
           </a-col>
           <a-col :span="12">
             <a-form-item label="联系电话" name="phone">
-              <a-input v-model:value="checkInFormState.phone" placeholder="请输入联系电话" />
+              <a-input 
+                v-model:value="checkInFormState.phone" 
+                placeholder="请输入联系电话" 
+                :maxlength="20"
+                allow-clear
+              />
             </a-form-item>
           </a-col>
         </a-row>
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item label="身份证号" name="idCard">
-              <a-input v-model:value="checkInFormState.idCard" placeholder="请输入身份证号" />
+              <a-input 
+                v-model:value="checkInFormState.idCard" 
+                placeholder="请输入身份证号" 
+                :maxlength="50"
+                allow-clear
+              />
             </a-form-item>
           </a-col>
           <a-col :span="12">
@@ -254,12 +264,16 @@
                 <a-input 
                   v-model:value="guest.idCard" 
                   placeholder="身份证号" 
+                  :maxlength="50"
+                  allow-clear
                 />
               </a-col>
               <a-col :span="7">
                 <a-input 
                   v-model:value="guest.phone" 
                   placeholder="联系电话" 
+                  :maxlength="20"
+                  allow-clear
                 />
               </a-col>
               <a-col :span="3">
