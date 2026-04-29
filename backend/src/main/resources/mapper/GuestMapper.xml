@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hotel.mapper.GuestMapper">
+    
+    <resultMap id="GuestResultMap" type="com.hotel.entity.Guest">
+        <id column="id" property="id"/>
+        <result column="check_in_id" property="checkInId"/>
+        <result column="name" property="name"/>
+        <result column="id_card" property="idCard"/>
+        <result column="phone" property="phone"/>
+        <result column="is_primary" property="isPrimary"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectAll" resultMap="GuestResultMap">
+        SELECT * FROM guest ORDER BY create_time DESC
+    </select>
+
+    <select id="selectById" resultMap="GuestResultMap">
+        SELECT * FROM guest WHERE id = #{id}
+    </select>
+
+    <select id="selectByCheckInId" resultMap="GuestResultMap">
+        SELECT * FROM guest WHERE check_in_id = #{checkInId} ORDER BY is_primary DESC, create_time ASC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO guest (
+            check_in_id, name, id_card, phone, is_primary, create_time, update_time
+        ) VALUES (
+            #{checkInId}, #{name}, #{idCard}, #{phone}, #{isPrimary}, NOW(), NOW()
+        )
+    </insert>
+
+    <insert id="batchInsert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO guest (
+            check_in_id, name, id_card, phone, is_primary, create_time, update_time
+        ) VALUES 
+        <foreach collection="guests" item="guest" separator=",">
+            (
+                #{guest.checkInId}, #{guest.name}, #{guest.idCard}, #{guest.phone}, 
+                #{guest.isPrimary}, NOW(), NOW()
+            )
+        </foreach>
+    </insert>
+
+    <update id="update">
+        UPDATE guest SET 
+            check_in_id = #{checkInId},
+            name = #{name},
+            id_card = #{idCard},
+            phone = #{phone},
+            is_primary = #{isPrimary},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM guest WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByCheckInId">
+        DELETE FROM guest WHERE check_in_id = #{checkInId}
+    </delete>
+</mapper>
