@@ -2,13 +2,13 @@
   <div class="check-in">
     <a-card>
       <template #title>
-        <span>入住管理</span>
+        <span>订单管理</span>
       </template>
       <template #extra>
         <a-space>
           <a-radio-group v-model:value="tabActiveKey" @change="handleTabChange">
             <a-radio-button value="active">当前入住</a-radio-button>
-            <a-radio-button value="all">全部记录</a-radio-button>
+            <a-radio-button value="all">全部订单</a-radio-button>
           </a-radio-group>
           <a-button type="primary" @click="handleCheckIn">
             <plus-outlined />
@@ -17,15 +17,86 @@
         </a-space>
       </template>
 
-      <a-table :columns="columns" :data-source="filteredCheckInList" :loading="loading" row-key="id" :pagination="{ pageSize: 10 }">
+      <a-form :model="searchForm" layout="inline" class="search-form">
+        <a-form-item label="订单号">
+          <a-input
+            v-model:value="searchForm.orderNo"
+            placeholder="请输入订单号"
+            allow-clear
+            style="width: 200px"
+          />
+        </a-form-item>
+        <a-form-item label="客人姓名">
+          <a-input
+            v-model:value="searchForm.guestName"
+            placeholder="请输入客人姓名"
+            allow-clear
+            style="width: 150px"
+          />
+        </a-form-item>
+        <a-form-item label="房间号">
+          <a-input
+            v-model:value="searchForm.roomNumber"
+            placeholder="请输入房间号"
+            allow-clear
+            style="width: 120px"
+          />
+        </a-form-item>
+        <a-form-item label="联系电话">
+          <a-input
+            v-model:value="searchForm.phone"
+            placeholder="请输入联系电话"
+            allow-clear
+            style="width: 150px"
+          />
+        </a-form-item>
+        <a-form-item label="状态">
+          <a-select
+            v-model:value="searchForm.status"
+            placeholder="请选择状态"
+            allow-clear
+            style="width: 120px"
+          >
+            <a-select-option value="入住中">入住中</a-select-option>
+            <a-select-option value="已退房">已退房</a-select-option>
+            <a-select-option value="已取消">已取消</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="入住时间">
+          <a-range-picker
+            v-model:value="searchForm.checkInTimeRange"
+            :placeholder="['开始日期', '结束日期']"
+            style="width: 260px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-space>
+            <a-button type="primary" @click="handleSearch">
+              <search-outlined />
+              搜索
+            </a-button>
+            <a-button @click="handleReset">
+              <reload-outlined />
+              重置
+            </a-button>
+          </a-space>
+        </a-form-item>
+      </a-form>
+
+      <a-table 
+        :columns="columns" 
+        :data-source="filteredCheckInList" 
+        :loading="loading" 
+        row-key="id" 
+        :scroll="{ x: 1850 }"
+        :pagination="{ pageSize: 10 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
             <a-space>
               <a-button
                 v-if="record.status === '入住中'"
-                type="link"
-                size="small"
                 type="primary"
+                size="small"
                 @click="handleCheckOut(record)"
               >
                 退房
@@ -58,6 +129,9 @@
           </template>
           <template v-else-if="column.key === 'totalAmount'">
             {{ record.totalAmount ? `¥${record.totalAmount}` : '-' }}
+          </template>
+          <template v-else-if="column.key === 'refundAmount'">
+            {{ record.refundAmount && record.refundAmount > 0 ? `¥${record.refundAmount}` : '-' }}
           </template>
         </template>
       </a-table>
@@ -113,14 +187,24 @@
           </a-col>
           <a-col :span="12">
             <a-form-item label="联系电话" name="phone">
-              <a-input v-model:value="checkInFormState.phone" placeholder="请输入联系电话" />
+              <a-input 
+                v-model:value="checkInFormState.phone" 
+                placeholder="请输入联系电话" 
+                :maxlength="20"
+                allow-clear
+              />
             </a-form-item>
           </a-col>
         </a-row>
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item label="身份证号" name="idCard">
-              <a-input v-model:value="checkInFormState.idCard" placeholder="请输入身份证号" />
+              <a-input 
+                v-model:value="checkInFormState.idCard" 
+                placeholder="请输入身份证号" 
+                :maxlength="50"
+                allow-clear
+              />
             </a-form-item>
           </a-col>
           <a-col :span="12">
@@ -135,8 +219,79 @@
               <a-input-number v-model:value="checkInFormState.roomPrice" :min="0" :precision="2" placeholder="请输入房间价格" style="width: 100%" />
             </a-form-item>
           </a-col>
+          <a-col :span="12">
+            <a-form-item label="入住天数" name="stayDays">
+              <a-input-number 
+                v-model:value="checkInFormState.stayDays" 
+                :min="1" 
+                :precision="0" 
+                placeholder="请输入入住天数" 
+                style="width: 100%" 
+                @change="handleStayDaysChange"
+              />
+            </a-form-item>
+          </a-col>
         </a-row>
-        <a-form-item label="备注" name="remark">
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="预计退房日期" name="expectedCheckOutTime">
+              <a-date-picker
+                v-model:value="checkInFormState.expectedCheckOutTime"
+                :show-time="{ defaultValue: dayjs('00:00:00', 'HH:mm:ss') }"
+                format="YYYY-MM-DD HH:mm"
+                placeholder="请选择预计退房日期"
+                style="width: 100%"
+                @change="handleExpectedCheckOutTimeChange"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-divider orientation="left">同住人信息</a-divider>
+        <div class="guest-list">
+          <a-form-item
+            v-for="(guest, index) in checkInFormState.guests"
+            :key="index"
+            label="同住人"
+          >
+            <a-row :gutter="8" align="middle">
+              <a-col :span="7">
+                <a-input 
+                  v-model:value="guest.name" 
+                  placeholder="姓名" 
+                />
+              </a-col>
+              <a-col :span="7">
+                <a-input 
+                  v-model:value="guest.idCard" 
+                  placeholder="身份证号" 
+                  :maxlength="50"
+                  allow-clear
+                />
+              </a-col>
+              <a-col :span="7">
+                <a-input 
+                  v-model:value="guest.phone" 
+                  placeholder="联系电话" 
+                  :maxlength="20"
+                  allow-clear
+                />
+              </a-col>
+              <a-col :span="3">
+                <a-button 
+                  type="text" 
+                  danger 
+                  @click="removeGuest(index)"
+                >
+                  <delete-outlined />
+                </a-button>
+              </a-col>
+            </a-row>
+          </a-form-item>
+          <a-button type="dashed" block @click="addGuest">
+            <plus-outlined /> 添加同住人
+          </a-button>
+        </div>
+        <a-form-item label="备注" name="remark" style="margin-top: 16px">
           <a-textarea v-model:value="checkInFormState.remark" placeholder="请输入备注信息" :rows="2" />
         </a-form-item>
       </a-form>
@@ -146,7 +301,7 @@
       v-model:open="detailModalVisible"
       title="入住详情"
       :footer="null"
-      :width="500"
+      :width="600"
     >
       <a-descriptions :column="1" bordered>
         <a-descriptions-item label="订单号">{{ currentDetail?.orderNo }}</a-descriptions-item>
@@ -156,15 +311,34 @@
         <a-descriptions-item label="身份证号">{{ currentDetail?.idCard || '未填写' }}</a-descriptions-item>
         <a-descriptions-item label="联系电话">{{ currentDetail?.phone || '未填写' }}</a-descriptions-item>
         <a-descriptions-item label="入住时间">{{ formatTime(currentDetail?.checkInTime) }}</a-descriptions-item>
-        <a-descriptions-item label="退房时间">{{ currentDetail?.checkOutTime ? formatTime(currentDetail?.checkOutTime) : '-' }}</a-descriptions-item>
+        <a-descriptions-item label="入住天数">{{ currentDetail?.stayDays || 1 }} 天</a-descriptions-item>
+        <a-descriptions-item label="预计退房日期">{{ currentDetail?.expectedCheckOutTime ? formatTime(currentDetail?.expectedCheckOutTime) : '-' }}</a-descriptions-item>
+        <a-descriptions-item label="实际退房时间">{{ currentDetail?.checkOutTime ? formatTime(currentDetail?.checkOutTime) : '-' }}</a-descriptions-item>
         <a-descriptions-item label="房间价格">¥{{ currentDetail?.roomPrice }}/天</a-descriptions-item>
         <a-descriptions-item label="押金">¥{{ currentDetail?.deposit || 0 }}</a-descriptions-item>
-        <a-descriptions-item label="总金额">{{ currentDetail?.totalAmount ? `¥${currentDetail?.totalAmount}` : '-' }}</a-descriptions-item>
+        <a-descriptions-item label="消费总金额">{{ currentDetail?.totalAmount ? `¥${currentDetail?.totalAmount}` : '-' }}</a-descriptions-item>
+        <a-descriptions-item label="退款金额">{{ currentDetail?.refundAmount && currentDetail.refundAmount > 0 ? `¥${currentDetail?.refundAmount}` : '-' }}</a-descriptions-item>
         <a-descriptions-item label="状态">
           <a-tag :color="getStatusColor(currentDetail?.status || '')">{{ currentDetail?.status }}</a-tag>
         </a-descriptions-item>
         <a-descriptions-item label="备注">{{ currentDetail?.remark || '无' }}</a-descriptions-item>
       </a-descriptions>
+      <a-divider v-if="currentDetail?.guests && currentDetail.guests.length > 0" orientation="left">同住人信息</a-divider>
+      <a-table 
+        v-if="currentDetail?.guests && currentDetail.guests.length > 0"
+        :columns="guestColumns" 
+        :data-source="currentDetail.guests" 
+        :pagination="false"
+        size="small"
+        row-key="id"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'isPrimary'">
+            <a-tag v-if="record.isPrimary" color="blue">主客人</a-tag>
+            <span v-else>-</span>
+          </template>
+        </template>
+      </a-table>
     </a-modal>
   </div>
 </template>
@@ -172,14 +346,15 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
-import { PlusOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, DeleteOutlined, SearchOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table'
-import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn } from '@/api/check-in'
+import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn, getCheckInById } from '@/api/check-in'
 import { getRoomListByStatus, getRoomById } from '@/api/room'
-import type { CheckIn, CheckInForm } from '@/types/check-in'
+import type { CheckIn, CheckInForm, Guest } from '@/types/check-in'
 import type { Room } from '@/types/room'
 import dayjs from 'dayjs'
+import type { Dayjs } from 'dayjs'
 
 const loading = ref(false)
 const tabActiveKey = ref('active')
@@ -193,20 +368,82 @@ const activeCheckInList = ref<CheckIn[]>([])
 const availableRoomList = ref<Room[]>([])
 const currentDetail = ref<CheckIn | null>(null)
 
-const filteredCheckInList = computed(() => {
-  return tabActiveKey.value === 'active' ? activeCheckInList.value : checkInList.value
+interface SearchForm {
+  orderNo: string
+  guestName: string
+  roomNumber: string
+  phone: string
+  status: string | undefined
+  checkInTimeRange: [Dayjs, Dayjs] | undefined
+}
+
+const searchForm = reactive<SearchForm>({
+  orderNo: '',
+  guestName: '',
+  roomNumber: '',
+  phone: '',
+  status: undefined,
+  checkInTimeRange: undefined
 })
 
-const checkInFormState = reactive<CheckInForm & Partial<CheckIn>>({
+const filteredCheckInList = computed(() => {
+  let list = tabActiveKey.value === 'active' ? activeCheckInList.value : checkInList.value
+  
+  if (searchForm.orderNo) {
+    list = list.filter(item => item.orderNo.toLowerCase().includes(searchForm.orderNo.toLowerCase()))
+  }
+  if (searchForm.guestName) {
+    list = list.filter(item => item.guestName.includes(searchForm.guestName))
+  }
+  if (searchForm.roomNumber) {
+    list = list.filter(item => item.roomNumber.includes(searchForm.roomNumber))
+  }
+  if (searchForm.phone) {
+    list = list.filter(item => item.phone && item.phone.includes(searchForm.phone))
+  }
+  if (searchForm.status) {
+    list = list.filter(item => item.status === searchForm.status)
+  }
+  if (searchForm.checkInTimeRange && searchForm.checkInTimeRange.length === 2) {
+    const start = searchForm.checkInTimeRange[0].startOf('day')
+    const end = searchForm.checkInTimeRange[1].endOf('day')
+    list = list.filter(item => {
+      const checkInTime = dayjs(item.checkInTime)
+      return checkInTime.isAfter(start) && checkInTime.isBefore(end)
+    })
+  }
+  
+  return list
+})
+
+interface CheckInFormState {
+  roomId?: number
+  roomTypeId?: number
+  roomTypeName: string
+  guestName: string
+  idCard: string
+  phone: string
+  stayDays: number
+  expectedCheckOutTime?: Dayjs | null
+  roomPrice: number
+  deposit: number
+  remark: string
+  guests: Guest[]
+}
+
+const checkInFormState = reactive<CheckInFormState>({
   roomId: undefined,
   roomTypeId: undefined,
   roomTypeName: '',
   guestName: '',
   idCard: '',
   phone: '',
+  stayDays: 1,
+  expectedCheckOutTime: undefined,
   roomPrice: 0,
   deposit: 0,
-  remark: ''
+  remark: '',
+  guests: []
 })
 
 const checkInRules = {
@@ -215,17 +452,30 @@ const checkInRules = {
 }
 
 const columns: ColumnsType<CheckIn> = [
-  { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 180 },
-  { title: '房间号', dataIndex: 'roomNumber', key: 'roomNumber', width: 100 },
-  { title: '房型', dataIndex: 'roomTypeName', key: 'roomTypeName', width: 120 },
-  { title: '客人姓名', dataIndex: 'guestName', key: 'guestName', width: 100 },
-  { title: '联系电话', dataIndex: 'phone', key: 'phone', width: 120 },
-  { title: '入住时间', key: 'checkInTime', width: 160 },
-  { title: '退房时间', key: 'checkOutTime', width: 160 },
-  { title: '房价', key: 'roomPrice', width: 100 },
-  { title: '总金额', key: 'totalAmount', width: 100 },
+  { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 220, fixed: 'left' },
+  { title: '房间号', dataIndex: 'roomNumber', key: 'roomNumber', width: 90 },
+  { title: '房型', dataIndex: 'roomTypeName', key: 'roomTypeName', width: 110 },
+  { title: '主入住人', dataIndex: 'guestName', key: 'guestName', width: 100 },
+  { title: '联系电话', dataIndex: 'phone', key: 'phone', width: 130 },
+  { title: '入住时间', key: 'checkInTime', width: 170 },
+  { title: '预计退房时间', key: 'expectedCheckOutTime', width: 170,
+    customRender: ({ record }) => {
+      return record.expectedCheckOutTime ? formatTime(record.expectedCheckOutTime) : '-'
+    }
+  },
+  { title: '退房时间', key: 'checkOutTime', width: 170 },
+  { title: '房价', key: 'roomPrice', width: 110 },
+  { title: '消费总金额', key: 'totalAmount', width: 130 },
+  { title: '退款金额', key: 'refundAmount', width: 110 },
   { title: '状态', key: 'status', width: 90 },
-  { title: '操作', key: 'action', width: 200 }
+  { title: '操作', key: 'action', width: 210, fixed: 'right' }
+]
+
+const guestColumns: ColumnsType<Guest> = [
+  { title: '姓名', dataIndex: 'name', key: 'name' },
+  { title: '身份证号', dataIndex: 'idCard', key: 'idCard' },
+  { title: '联系电话', dataIndex: 'phone', key: 'phone' },
+  { title: '类型', key: 'isPrimary', width: 100 }
 ]
 
 const getStatusColor = (status: string) => {
@@ -249,9 +499,12 @@ const resetCheckInForm = () => {
   checkInFormState.guestName = ''
   checkInFormState.idCard = ''
   checkInFormState.phone = ''
+  checkInFormState.stayDays = 1
+  checkInFormState.expectedCheckOutTime = dayjs().add(1, 'day')
   checkInFormState.roomPrice = 0
   checkInFormState.deposit = 0
   checkInFormState.remark = ''
+  checkInFormState.guests = []
 }
 
 const handleTabChange = () => {
@@ -268,6 +521,39 @@ const handleRoomChange = async (value: number) => {
     }
   } catch (error) {
     console.error('获取房间信息失败:', error)
+  }
+}
+
+const handleStayDaysChange = (value: number | null) => {
+  if (value && value > 0) {
+    const now = dayjs()
+    checkInFormState.expectedCheckOutTime = now.add(value, 'day')
+  }
+}
+
+const handleExpectedCheckOutTimeChange = (value: Dayjs | null) => {
+  if (value) {
+    const now = dayjs()
+    const diff = value.diff(now, 'day')
+    checkInFormState.stayDays = diff > 0 ? diff : 1
+  }
+}
+
+const addGuest = () => {
+  if (!checkInFormState.guests) {
+    checkInFormState.guests = []
+  }
+  checkInFormState.guests.push({
+    name: '',
+    idCard: '',
+    phone: '',
+    isPrimary: false
+  })
+}
+
+const removeGuest = (index: number) => {
+  if (checkInFormState.guests) {
+    checkInFormState.guests.splice(index, 1)
   }
 }
 
@@ -313,8 +599,14 @@ const handleCancel = (record: CheckIn) => {
   })
 }
 
-const handleViewDetail = (record: CheckIn) => {
-  currentDetail.value = record
+const handleViewDetail = async (record: CheckIn) => {
+  try {
+    const res = await getCheckInById(record.id)
+    currentDetail.value = res.data
+  } catch (error) {
+    console.error('获取入住详情失败:', error)
+    currentDetail.value = record
+  }
   detailModalVisible.value = true
 }
 
@@ -323,7 +615,23 @@ const handleCheckInSubmit = async () => {
     await checkInFormRef.value?.validate()
     modalLoading.value = true
 
-    await checkIn(checkInFormState as CheckInForm)
+    const submitData: CheckInForm = {
+      roomId: checkInFormState.roomId,
+      roomTypeId: checkInFormState.roomTypeId,
+      guestName: checkInFormState.guestName,
+      idCard: checkInFormState.idCard,
+      phone: checkInFormState.phone,
+      stayDays: checkInFormState.stayDays,
+      expectedCheckOutTime: checkInFormState.expectedCheckOutTime 
+        ? checkInFormState.expectedCheckOutTime.format('YYYY-MM-DD HH:mm:ss')
+        : null,
+      roomPrice: checkInFormState.roomPrice,
+      deposit: checkInFormState.deposit,
+      remark: checkInFormState.remark,
+      guests: checkInFormState.guests?.filter(g => g.name.trim() !== '')
+    }
+
+    await checkIn(submitData)
     message.success('入住登记成功')
 
     checkInModalVisible.value = false
@@ -338,6 +646,19 @@ const handleCheckInSubmit = async () => {
 const handleCheckInCancel = () => {
   checkInModalVisible.value = false
   resetCheckInForm()
+}
+
+const handleSearch = () => {
+  console.log('搜索条件:', searchForm)
+}
+
+const handleReset = () => {
+  searchForm.orderNo = ''
+  searchForm.guestName = ''
+  searchForm.roomNumber = ''
+  searchForm.phone = ''
+  searchForm.status = undefined
+  searchForm.checkInTimeRange = undefined
 }
 
 const fetchData = async () => {
@@ -366,5 +687,16 @@ onMounted(() => {
 <style scoped>
 .check-in {
   padding: 0;
+}
+
+.search-form {
+  margin-bottom: 16px;
+  padding: 16px;
+  background: #fafafa;
+  border-radius: 4px;
+}
+
+.guest-list {
+  margin-bottom: 16px;
 }
 </style>
