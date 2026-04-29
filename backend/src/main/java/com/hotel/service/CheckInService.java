@@ -5,7 +5,9 @@ import com.hotel.entity.CheckIn;
 import com.hotel.entity.Guest;
 import com.hotel.entity.Room;
 import com.hotel.entity.RoomType;
+import com.hotel.entity.ConsumptionOrder;
 import com.hotel.mapper.CheckInMapper;
+import com.hotel.mapper.ConsumptionOrderMapper;
 import com.hotel.mapper.GuestMapper;
 import com.hotel.mapper.RoomMapper;
 import com.hotel.mapper.RoomTypeMapper;
@@ -37,11 +39,15 @@ public class CheckInService {
     @Autowired
     private RoomTypeMapper roomTypeMapper;
 
+    @Autowired
+    private ConsumptionOrderMapper consumptionOrderMapper;
+
     public Result<List<CheckIn>> list() {
         List<CheckIn> list = checkInMapper.selectAll();
         for (CheckIn checkIn : list) {
             List<Guest> guests = guestMapper.selectByCheckInId(checkIn.getId());
             checkIn.setGuests(guests);
+            loadConsumptionOrders(checkIn);
         }
         return Result.success(list);
     }
@@ -51,6 +57,7 @@ public class CheckInService {
         for (CheckIn checkIn : list) {
             List<Guest> guests = guestMapper.selectByCheckInId(checkIn.getId());
             checkIn.setGuests(guests);
+            loadConsumptionOrders(checkIn);
         }
         return Result.success(list);
     }
@@ -62,6 +69,7 @@ public class CheckInService {
         }
         List<Guest> guests = guestMapper.selectByCheckInId(id);
         checkIn.setGuests(guests);
+        loadConsumptionOrders(checkIn);
         return Result.success(checkIn);
     }
 
@@ -268,5 +276,25 @@ public class CheckInService {
     private String generateOrderNo() {
         String uuid = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
         return "CI" + System.currentTimeMillis() + uuid;
+    }
+
+    private void loadConsumptionOrders(CheckIn checkIn) {
+        List<ConsumptionOrder> orders = consumptionOrderMapper.selectByCheckInId(checkIn.getId());
+        checkIn.setConsumptionOrders(orders);
+        
+        BigDecimal consumptionTotal = BigDecimal.ZERO;
+        BigDecimal consumptionRefundTotal = BigDecimal.ZERO;
+        
+        for (ConsumptionOrder order : orders) {
+            if ("已创建".equals(order.getStatus()) && order.getAmount() != null) {
+                consumptionTotal = consumptionTotal.add(order.getAmount());
+            }
+            if ("已取消".equals(order.getStatus()) && order.getRefundAmount() != null) {
+                consumptionRefundTotal = consumptionRefundTotal.add(order.getRefundAmount());
+            }
+        }
+        
+        checkIn.setConsumptionTotal(consumptionTotal);
+        checkIn.setConsumptionRefundTotal(consumptionRefundTotal);
     }
 }

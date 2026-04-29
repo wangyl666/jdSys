@@ -9,6 +9,29 @@ export interface Guest {
   updateTime?: string
 }
 
+export interface ConsumptionOrder {
+  id?: number
+  checkInId: number
+  orderNo?: string
+  type: string
+  description: string
+  amount: number
+  status?: string
+  refundAmount?: number
+  remark?: string
+  createTime?: string
+  updateTime?: string
+  createBy?: number
+}
+
+export interface ConsumptionOrderForm {
+  checkInId: number
+  type: string
+  description: string
+  amount: number
+  remark?: string
+}
+
 export interface CheckIn {
   id: number
   orderNo: string
@@ -33,6 +56,9 @@ export interface CheckIn {
   createTime: string
   updateTime: string
   guests?: Guest[]
+  consumptionOrders?: ConsumptionOrder[]
+  consumptionTotal?: number
+  consumptionRefundTotal?: number
 }
 
 export interface CheckInForm {

@@ -43,4 +43,7 @@ public class CheckIn {
     private LocalDateTime updateTime;
     
     private List<Guest> guests;
+    private List<ConsumptionOrder> consumptionOrders;
+    private BigDecimal consumptionTotal;
+    private BigDecimal consumptionRefundTotal;
 }

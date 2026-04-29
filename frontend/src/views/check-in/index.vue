@@ -101,15 +101,24 @@
               >
                 退房
               </a-button>
-              <a-button
-                v-if="record.status === '入住中'"
-                type="link"
-                size="small"
-                danger
-                @click="handleCancel(record)"
-              >
-                取消
-              </a-button>
+              <a-dropdown v-if="record.status === '入住中'">
+                <template #overlay>
+                  <a-menu @click="({ key }) => handleMenuClick(key, record)">
+                    <a-menu-item key="consumption">
+                      <CoffeeOutlined />
+                      创建消费订单
+                    </a-menu-item>
+                    <a-menu-divider />
+                    <a-menu-item key="cancel" danger>
+                      <CloseCircleOutlined />
+                      取消订单
+                    </a-menu-item>
+                  </a-menu>
+                </template>
+                <a-button type="link" size="small">
+                  更多操作
+                </a-button>
+              </a-dropdown>
               <a-button type="link" size="small" @click="handleViewDetail(record)">详情</a-button>
             </a-space>
           </template>
@@ -301,9 +310,9 @@
       v-model:open="detailModalVisible"
       title="入住详情"
       :footer="null"
-      :width="600"
+      :width="800"
     >
-      <a-descriptions :column="1" bordered>
+      <a-descriptions :column="2" bordered>
         <a-descriptions-item label="订单号">{{ currentDetail?.orderNo }}</a-descriptions-item>
         <a-descriptions-item label="房间号">{{ currentDetail?.roomNumber }}</a-descriptions-item>
         <a-descriptions-item label="房型">{{ currentDetail?.roomTypeName }}</a-descriptions-item>
@@ -316,6 +325,16 @@
         <a-descriptions-item label="实际退房时间">{{ currentDetail?.checkOutTime ? formatTime(currentDetail?.checkOutTime) : '-' }}</a-descriptions-item>
         <a-descriptions-item label="房间价格">¥{{ currentDetail?.roomPrice }}/天</a-descriptions-item>
         <a-descriptions-item label="押金">¥{{ currentDetail?.deposit || 0 }}</a-descriptions-item>
+        <a-descriptions-item label="客房金额">
+          {{ currentDetail?.roomPrice && currentDetail?.stayDays 
+            ? `¥${currentDetail.roomPrice * currentDetail.stayDays}` 
+            : '-' }}
+        </a-descriptions-item>
+        <a-descriptions-item label="消费金额">
+          {{ currentDetail?.consumptionTotal && currentDetail.consumptionTotal > 0 
+            ? `¥${currentDetail.consumptionTotal}` 
+            : '-' }}
+        </a-descriptions-item>
         <a-descriptions-item label="消费总金额">{{ currentDetail?.totalAmount ? `¥${currentDetail?.totalAmount}` : '-' }}</a-descriptions-item>
         <a-descriptions-item label="退款金额">{{ currentDetail?.refundAmount && currentDetail.refundAmount > 0 ? `¥${currentDetail?.refundAmount}` : '-' }}</a-descriptions-item>
         <a-descriptions-item label="状态">
@@ -339,19 +358,94 @@
           </template>
         </template>
       </a-table>
+      <a-divider v-if="currentDetail?.consumptionOrders && currentDetail.consumptionOrders.length > 0" orientation="left">消费订单</a-divider>
+      <a-table 
+        v-if="currentDetail?.consumptionOrders && currentDetail.consumptionOrders.length > 0"
+        :columns="consumptionColumns" 
+        :data-source="currentDetail.consumptionOrders" 
+        :pagination="false"
+        size="small"
+        row-key="id"
+        :scroll="{ x: 1100 }"
+      >
+      </a-table>
+    </a-modal>
+
+    <a-modal
+      v-model:open="consumptionModalVisible"
+      title="创建消费订单"
+      ok-text="确认创建"
+      :confirm-loading="modalLoading"
+      :width="500"
+      @ok="handleConsumptionOrderSubmit"
+      @cancel="handleConsumptionOrderCancel"
+    >
+      <a-form
+        ref="consumptionFormRef"
+        :model="consumptionFormState"
+        :rules="consumptionRules"
+        layout="vertical"
+        label-col="{ span: 6 }"
+        wrapper-col="{ span: 18 }"
+      >
+        <a-form-item label="房间号" name="roomNumber">
+          <a-input :value="currentCheckIn?.roomNumber" disabled />
+        </a-form-item>
+        <a-form-item label="客人姓名" name="guestName">
+          <a-input :value="currentCheckIn?.guestName" disabled />
+        </a-form-item>
+        <a-form-item label="消费类型" name="type">
+          <a-select
+            v-model:value="consumptionFormState.type"
+            placeholder="请选择消费类型"
+            style="width: 100%"
+          >
+            <a-select-option
+              v-for="item in consumptionTypes"
+              :key="item.value"
+              :value="item.value"
+            >
+              {{ item.label }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="消费描述" name="description">
+          <a-input 
+            v-model:value="consumptionFormState.description" 
+            placeholder="请输入消费描述" 
+          />
+        </a-form-item>
+        <a-form-item label="消费金额(元)" name="amount">
+          <a-input-number 
+            v-model:value="consumptionFormState.amount" 
+            :min="0" 
+            :precision="2" 
+            placeholder="请输入消费金额" 
+            style="width: 100%" 
+          />
+        </a-form-item>
+        <a-form-item label="备注" name="remark">
+          <a-textarea 
+            v-model:value="consumptionFormState.remark" 
+            placeholder="请输入备注信息" 
+            :rows="2" 
+          />
+        </a-form-item>
+      </a-form>
     </a-modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { message, Modal } from 'ant-design-vue'
-import { PlusOutlined, DeleteOutlined, SearchOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { message, Modal, Dropdown, Menu } from 'ant-design-vue'
+import { PlusOutlined, DeleteOutlined, SearchOutlined, ReloadOutlined, CoffeeOutlined, EditOutlined, CloseCircleOutlined } from '@ant-design/icons-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table'
 import { getCheckInList, getActiveCheckInList, checkIn, checkOut, cancelCheckIn, getCheckInById } from '@/api/check-in'
 import { getRoomListByStatus, getRoomById } from '@/api/room'
-import type { CheckIn, CheckInForm, Guest } from '@/types/check-in'
+import { createConsumptionOrder, cancelConsumptionOrder, getConsumptionOrdersByCheckInId } from '@/api/consumption-order'
+import type { CheckIn, CheckInForm, Guest, ConsumptionOrder, ConsumptionOrderForm } from '@/types/check-in'
 import type { Room } from '@/types/room'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
@@ -361,12 +455,16 @@ const tabActiveKey = ref('active')
 const checkInModalVisible = ref(false)
 const detailModalVisible = ref(false)
 const modalLoading = ref(false)
+const consumptionModalVisible = ref(false)
 
 const checkInFormRef = ref<FormInstance>()
+const consumptionFormRef = ref<FormInstance>()
 const checkInList = ref<CheckIn[]>([])
 const activeCheckInList = ref<CheckIn[]>([])
 const availableRoomList = ref<Room[]>([])
 const currentDetail = ref<CheckIn | null>(null)
+const currentCheckIn = ref<CheckIn | null>(null)
+const consumptionOrderList = ref<ConsumptionOrder[]>([])
 
 interface SearchForm {
   orderNo: string
@@ -446,10 +544,42 @@ const checkInFormState = reactive<CheckInFormState>({
   guests: []
 })
 
+interface ConsumptionFormState {
+  checkInId: number | undefined
+  type: string
+  description: string
+  amount: number
+  remark: string
+}
+
+const consumptionFormState = reactive<ConsumptionFormState>({
+  checkInId: undefined,
+  type: '',
+  description: '',
+  amount: 0,
+  remark: ''
+})
+
 const checkInRules = {
   roomId: [{ required: true, message: '请选择房间', trigger: 'change' }],
   guestName: [{ required: true, message: '请输入客人姓名', trigger: 'blur' }]
 }
+
+const consumptionRules = {
+  type: [{ required: true, message: '请选择消费类型', trigger: 'change' }],
+  description: [{ required: true, message: '请输入消费描述', trigger: 'blur' }],
+  amount: [{ required: true, message: '请输入消费金额', trigger: 'blur' }]
+}
+
+const consumptionTypes = [
+  { value: '餐饮', label: '餐饮' },
+  { value: '洗衣', label: '洗衣' },
+  { value: '迷你吧', label: '迷你吧' },
+  { value: '电话', label: '电话' },
+  { value: '宽带', label: '宽带' },
+  { value: '停车', label: '停车' },
+  { value: '其他', label: '其他' }
+]
 
 const columns: ColumnsType<CheckIn> = [
   { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 220, fixed: 'left' },
@@ -476,6 +606,39 @@ const guestColumns: ColumnsType<Guest> = [
   { title: '身份证号', dataIndex: 'idCard', key: 'idCard' },
   { title: '联系电话', dataIndex: 'phone', key: 'phone' },
   { title: '类型', key: 'isPrimary', width: 100 }
+]
+
+const consumptionColumns: ColumnsType<ConsumptionOrder> = [
+  { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 200 },
+  { title: '消费类型', dataIndex: 'type', key: 'type', width: 100 },
+  { title: '描述', dataIndex: 'description', key: 'description', width: 200 },
+  { title: '金额', dataIndex: 'amount', key: 'amount', width: 100,
+    customRender: ({ record }) => `¥${record.amount}`
+  },
+  { title: '状态', key: 'status', width: 100,
+    customRender: ({ record }) => (
+      <a-tag color={getConsumptionStatusColor(record.status)}>
+        {record.status}
+      </a-tag>
+    )
+  },
+  { title: '退款金额', dataIndex: 'refundAmount', key: 'refundAmount', width: 100,
+    customRender: ({ record }) => record.refundAmount && record.refundAmount > 0 ? `¥${record.refundAmount}` : '-'
+  },
+  { title: '创建时间', key: 'createTime', width: 170,
+    customRender: ({ record }) => formatTime(record.createTime)
+  },
+  { title: '操作', key: 'action', width: 120,
+    customRender: ({ record }) => (
+      <a-space>
+        {record.status === '已创建' && (
+          <a-button type="link" size="small" danger onClick={() => handleCancelConsumptionOrder(record)}>
+            取消退款
+          </a-button>
+        )}
+      </a-space>
+    )
+  }
 ]
 
 const getStatusColor = (status: string) => {
@@ -505,6 +668,14 @@ const resetCheckInForm = () => {
   checkInFormState.deposit = 0
   checkInFormState.remark = ''
   checkInFormState.guests = []
+}
+
+const resetConsumptionForm = () => {
+  consumptionFormState.checkInId = undefined
+  consumptionFormState.type = ''
+  consumptionFormState.description = ''
+  consumptionFormState.amount = 0
+  consumptionFormState.remark = ''
 }
 
 const handleTabChange = () => {
@@ -608,6 +779,91 @@ const handleViewDetail = async (record: CheckIn) => {
     currentDetail.value = record
   }
   detailModalVisible.value = true
+}
+
+const handleMenuClick = (key: string, record: CheckIn) => {
+  switch (key) {
+    case 'consumption':
+      handleCreateConsumptionOrder(record)
+      break
+    case 'cancel':
+      handleCancel(record)
+      break
+  }
+}
+
+const handleCreateConsumptionOrder = (record: CheckIn) => {
+  resetConsumptionForm()
+  currentCheckIn.value = record
+  consumptionFormState.checkInId = record.id
+  consumptionModalVisible.value = true
+}
+
+const handleConsumptionOrderSubmit = async () => {
+  try {
+    await consumptionFormRef.value?.validate()
+    modalLoading.value = true
+
+    const submitData: ConsumptionOrderForm = {
+      checkInId: consumptionFormState.checkInId!,
+      type: consumptionFormState.type,
+      description: consumptionFormState.description,
+      amount: consumptionFormState.amount,
+      remark: consumptionFormState.remark
+    }
+
+    await createConsumptionOrder(submitData)
+    message.success('创建消费订单成功')
+
+    consumptionModalVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error('创建消费订单失败:', error)
+  } finally {
+    modalLoading.value = false
+  }
+}
+
+const handleConsumptionOrderCancel = () => {
+  consumptionModalVisible.value = false
+  resetConsumptionForm()
+}
+
+const handleCancelConsumptionOrder = (order: ConsumptionOrder) => {
+  Modal.confirm({
+    title: '确认取消订单',
+    content: `确定要取消消费订单 ${order.orderNo} 吗？取消后将退款 ¥${order.amount}`,
+    okText: '确定',
+    cancelText: '取消',
+    okType: 'danger',
+    async onOk() {
+      try {
+        await cancelConsumptionOrder(order.id!, '用户取消订单')
+        message.success('取消订单成功，已退款')
+        fetchData()
+      } catch (error) {
+        console.error('取消订单失败:', error)
+      }
+    }
+  })
+}
+
+const loadConsumptionOrders = async (checkInId: number) => {
+  try {
+    const res = await getConsumptionOrdersByCheckInId(checkInId)
+    consumptionOrderList.value = res.data || []
+  } catch (error) {
+    console.error('获取消费订单失败:', error)
+  }
+}
+
+const getConsumptionStatusColor = (status: string) => {
+  const colors: Record<string, string> = {
+    '已创建': 'processing',
+    '已取消': 'default',
+    '已退款': 'success'
+  }
+  return colors[status] || 'default'
 }
 
 const handleCheckInSubmit = async () => {
