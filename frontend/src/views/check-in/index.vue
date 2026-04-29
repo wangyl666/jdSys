@@ -360,7 +360,7 @@ const resetCheckInForm = () => {
   checkInFormState.idCard = ''
   checkInFormState.phone = ''
   checkInFormState.stayDays = 1
-  checkInFormState.expectedCheckOutTime = undefined
+  checkInFormState.expectedCheckOutTime = dayjs().add(1, 'day')
   checkInFormState.roomPrice = 0
   checkInFormState.deposit = 0
   checkInFormState.remark = ''
