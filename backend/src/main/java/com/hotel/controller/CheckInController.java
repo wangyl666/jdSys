@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/check-ins")
@@ -43,5 +44,23 @@ public class CheckInController {
     @PostMapping("/{id}/cancel")
     public Result<Void> cancel(@PathVariable Long id) {
         return checkInService.cancel(id);
+    }
+
+    @PostMapping("/{id}/extend")
+    public Result<CheckIn> extend(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
+        Integer days = params.get("days");
+        if (days == null || days <= 0) {
+            return Result.error("续住天数必须大于0");
+        }
+        return checkInService.extend(id, days);
+    }
+
+    @PostMapping("/{id}/late-check-out")
+    public Result<CheckIn> lateCheckOut(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
+        Integer hours = params.get("hours");
+        if (hours == null || hours <= 0) {
+            return Result.error("延迟退房小时数必须大于0");
+        }
+        return checkInService.lateCheckOut(id, hours);
     }
 }
