@@ -25,6 +25,7 @@ export interface CheckIn {
   stayDays?: number
   roomPrice: number
   totalAmount?: number
+  refundAmount?: number
   deposit: number
   status: string
   remark: string

@@ -36,8 +36,8 @@ const router = createRouter({
         {
           path: 'check-in',
           name: 'CheckIn',
-          component: () => import('@/views/rooms/index.vue'),
-          meta: { title: '房间管理', requiresAuth: true }
+          component: () => import('@/views/check-in/index.vue'),
+          meta: { title: '订单管理', requiresAuth: true }
         }
       ]
     }

@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS check_in (
     stay_days INT DEFAULT 1 COMMENT '入住天数',
     room_price DECIMAL(10,2) COMMENT '房间价格',
     total_amount DECIMAL(10,2) COMMENT '总金额',
+    refund_amount DECIMAL(10,2) DEFAULT 0.00 COMMENT '退款金额',
     deposit DECIMAL(10,2) COMMENT '押金',
     status VARCHAR(20) DEFAULT '入住中' COMMENT '状态：入住中/已退房/已取消',
     remark VARCHAR(500) COMMENT '备注',

@@ -18,6 +18,7 @@
         <result column="stay_days" property="stayDays"/>
         <result column="room_price" property="roomPrice"/>
         <result column="total_amount" property="totalAmount"/>
+        <result column="refund_amount" property="refundAmount"/>
         <result column="deposit" property="deposit"/>
         <result column="status" property="status"/>
         <result column="remark" property="remark"/>
@@ -50,11 +51,11 @@
         INSERT INTO check_in (
             order_no, room_id, room_number, room_type_id, room_type_name,
             guest_name, id_card, phone, check_in_time, expected_check_out_time, check_out_time,
-            stay_days, room_price, total_amount, deposit, status, remark, create_by, create_time, update_time
+            stay_days, room_price, total_amount, refund_amount, deposit, status, remark, create_by, create_time, update_time
         ) VALUES (
             #{orderNo}, #{roomId}, #{roomNumber}, #{roomTypeId}, #{roomTypeName},
             #{guestName}, #{idCard}, #{phone}, #{checkInTime}, #{expectedCheckOutTime}, #{checkOutTime},
-            #{stayDays}, #{roomPrice}, #{totalAmount}, #{deposit}, #{status}, #{remark}, #{createBy}, NOW(), NOW()
+            #{stayDays}, #{roomPrice}, #{totalAmount}, #{refundAmount}, #{deposit}, #{status}, #{remark}, #{createBy}, NOW(), NOW()
         )
     </insert>
 
@@ -74,6 +75,7 @@
             stay_days = #{stayDays},
             room_price = #{roomPrice},
             total_amount = #{totalAmount},
+            refund_amount = #{refundAmount},
             deposit = #{deposit},
             status = #{status},
             remark = #{remark},

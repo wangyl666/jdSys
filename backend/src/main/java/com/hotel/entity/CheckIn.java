@@ -30,6 +30,7 @@ public class CheckIn {
     private Integer stayDays;
     private BigDecimal roomPrice;
     private BigDecimal totalAmount;
+    private BigDecimal refundAmount;
     private BigDecimal deposit;
     private String status;
     private String remark;

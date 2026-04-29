@@ -41,6 +41,12 @@
           </template>
           <span>房间管理</span>
         </a-menu-item>
+        <a-menu-item key="/check-in">
+          <template #icon>
+            <file-text-outlined />
+          </template>
+          <span>订单管理</span>
+        </a-menu-item>
       </a-menu>
     </a-layout-sider>
     <a-layout>
@@ -110,7 +116,8 @@ import {
   LogoutOutlined,
   DownOutlined,
   MenuFoldOutlined,
-  MenuUnfoldOutlined
+  MenuUnfoldOutlined,
+  FileTextOutlined
 } from '@ant-design/icons-vue'
 import { logout } from '@/api/auth'
 import { useUserStore } from '@/store/user'
