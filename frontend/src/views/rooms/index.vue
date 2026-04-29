@@ -56,12 +56,6 @@
                   <div class="expected-check-out-time">
                     预计退房: {{ formatTime(getCheckInInfo(room.id)?.expectedCheckOutTime) }}
                   </div>
-                  <div v-if="getCheckInInfo(room.id)?.guests && getCheckInInfo(room.id)?.guests?.length > 0" class="companions-info">
-                    <div style="font-weight: bold; margin-bottom: 4px;">同住人:</div>
-                    <div v-for="(guest, index) in getCheckInInfo(room.id)?.guests" :key="index" class="companion-item">
-                      {{ guest.name }}
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -628,7 +622,7 @@ const resetCheckInForm = () => {
   checkInFormState.idCard = ''
   checkInFormState.phone = ''
   checkInFormState.stayDays = 1
-  checkInFormState.expectedCheckOutTime = undefined
+  checkInFormState.expectedCheckOutTime = dayjs().add(1, 'day').hour(14).minute(0).second(0)
   checkInFormState.roomPrice = 0
   checkInFormState.deposit = 0
   checkInFormState.remark = ''
