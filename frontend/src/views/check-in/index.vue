@@ -401,6 +401,60 @@
     </a-modal>
 
     <a-modal
+      v-model:open="checkOutModalVisible"
+      title="退房确认"
+      ok-text="确认退房"
+      :confirm-loading="modalLoading"
+      :width="500"
+      @ok="handleCheckOutSubmit"
+      @cancel="handleCheckOutCancel"
+    >
+      <a-descriptions :column="1" bordered size="small">
+        <a-descriptions-item label="房间号">{{ checkOutFormState.roomNumber }}</a-descriptions-item>
+        <a-descriptions-item label="客人姓名">{{ checkOutFormState.guestName }}</a-descriptions-item>
+        <a-descriptions-item label="入住时间">{{ formatTime(checkOutFormState.checkInTime) }}</a-descriptions-item>
+        <a-descriptions-item label="预计退房时间">{{ formatTime(checkOutFormState.expectedCheckOutTime) }}</a-descriptions-item>
+        <a-descriptions-item label="房间价格">¥{{ checkOutFormState.roomPrice }}/天</a-descriptions-item>
+        <a-descriptions-item label="押金">¥{{ checkOutFormState.deposit }}</a-descriptions-item>
+      </a-descriptions>
+      
+      <a-divider orientation="left">费用计算</a-divider>
+      
+      <a-alert 
+        :message="checkOutFormState.feeRuleMessage" 
+        :type="checkOutFormState.isBefore18 ? 'success' : 'warning'" 
+        show-icon 
+        style="margin-bottom: 16px;"
+      />
+      
+      <a-form layout="vertical">
+        <a-form-item label="当前时间">
+          <a-input :value="currentTime" disabled />
+        </a-form-item>
+        <a-form-item label="入住天数">
+          <a-input :value="`${checkOutFormState.stayDays} 天`" disabled />
+        </a-form-item>
+        <a-form-item label="应收房费">
+          <a-input :value="`¥${checkOutFormState.totalAmount}`" disabled />
+          <span style="color: #999; font-size: 12px;">(自动计算)</span>
+        </a-form-item>
+        <a-form-item label="消费订单总额">
+          <a-input :value="`¥${checkOutFormState.consumptionTotal}`" disabled />
+        </a-form-item>
+        <a-form-item label="应退金额">
+          <a-input-number 
+            v-model:value="checkOutFormState.refundAmount" 
+            :min="0" 
+            :precision="2" 
+            placeholder="请输入退款金额" 
+            style="width: 100%"
+          />
+          <span style="color: #999; font-size: 12px;">(可编辑，押金 - 应收房费 - 消费总额)</span>
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
       v-model:open="consumptionModalVisible"
       title="创建消费订单"
       ok-text="确认创建"
@@ -485,6 +539,43 @@ const checkInModalVisible = ref(false)
 const detailModalVisible = ref(false)
 const modalLoading = ref(false)
 const consumptionModalVisible = ref(false)
+const checkOutModalVisible = ref(false)
+
+interface CheckOutFormState {
+  checkInId: number | undefined
+  roomNumber: string
+  guestName: string
+  checkInTime: string
+  expectedCheckOutTime: string
+  roomPrice: number
+  deposit: number
+  stayDays: number
+  totalAmount: number
+  consumptionTotal: number
+  refundAmount: number
+  isBefore18: boolean
+  feeRuleMessage: string
+}
+
+const checkOutFormState = reactive<CheckOutFormState>({
+  checkInId: undefined,
+  roomNumber: '',
+  guestName: '',
+  checkInTime: '',
+  expectedCheckOutTime: '',
+  roomPrice: 0,
+  deposit: 0,
+  stayDays: 0,
+  totalAmount: 0,
+  consumptionTotal: 0,
+  refundAmount: 0,
+  isBefore18: true,
+  feeRuleMessage: ''
+})
+
+const currentTime = computed(() => {
+  return dayjs().format('YYYY-MM-DD HH:mm:ss')
+})
 
 const checkInFormRef = ref<FormInstance>()
 const consumptionFormRef = ref<FormInstance>()
@@ -684,6 +775,81 @@ const resetConsumptionForm = () => {
   consumptionFormState.remark = ''
 }
 
+const resetCheckOutForm = () => {
+  checkOutFormState.checkInId = undefined
+  checkOutFormState.roomNumber = ''
+  checkOutFormState.guestName = ''
+  checkOutFormState.checkInTime = ''
+  checkOutFormState.expectedCheckOutTime = ''
+  checkOutFormState.roomPrice = 0
+  checkOutFormState.deposit = 0
+  checkOutFormState.stayDays = 0
+  checkOutFormState.totalAmount = 0
+  checkOutFormState.consumptionTotal = 0
+  checkOutFormState.refundAmount = 0
+  checkOutFormState.isBefore18 = true
+  checkOutFormState.feeRuleMessage = ''
+}
+
+const calculateCheckOutFee = (checkInInfo: CheckIn) => {
+  const now = dayjs()
+  const checkInTime = dayjs(checkInInfo.checkInTime)
+  
+  let stayDays = now.diff(checkInTime, 'day')
+  
+  const currentHour = now.hour()
+  const isBefore18 = currentHour < 18
+  
+  let totalAmount = 0
+  let feeRuleMessage = ''
+  
+  if (stayDays === 0) {
+    if (isBefore18) {
+      totalAmount = 0
+      feeRuleMessage = '当日18:00前退房，不收取房费'
+    } else {
+      totalAmount = checkInInfo.roomPrice
+      feeRuleMessage = '当日18:00后退房，收取当天房费'
+    }
+  } else {
+    if (checkInInfo.expectedCheckOutTime) {
+      const expectedCheckOutTime = dayjs(checkInInfo.expectedCheckOutTime)
+      const expectedCheckOutDate18 = expectedCheckOutTime.startOf('day').hour(18)
+      
+      if (now.isBefore(expectedCheckOutDate18)) {
+        totalAmount = checkInInfo.roomPrice * stayDays
+        feeRuleMessage = `预计退房日18:00前退房，收取${stayDays}天房费`
+      } else {
+        totalAmount = checkInInfo.roomPrice * (stayDays + 1)
+        feeRuleMessage = `预计退房日18:00后退房，收取${stayDays + 1}天房费`
+        stayDays = stayDays + 1
+      }
+    } else {
+      if (isBefore18) {
+        totalAmount = checkInInfo.roomPrice * stayDays
+        feeRuleMessage = `18:00前退房，收取${stayDays}天房费`
+      } else {
+        totalAmount = checkInInfo.roomPrice * (stayDays + 1)
+        feeRuleMessage = `18:00后退房，收取${stayDays + 1}天房费`
+        stayDays = stayDays + 1
+      }
+    }
+  }
+  
+  const consumptionTotal = checkInInfo.consumptionTotal || 0
+  const deposit = checkInInfo.deposit || 0
+  const refundAmount = Math.max(0, deposit - totalAmount - consumptionTotal)
+  
+  return {
+    stayDays,
+    totalAmount,
+    consumptionTotal,
+    refundAmount,
+    isBefore18,
+    feeRuleMessage
+  }
+}
+
 const handleTabChange = () => {
   fetchData()
 }
@@ -739,22 +905,55 @@ const handleCheckIn = () => {
   checkInModalVisible.value = true
 }
 
-const handleCheckOut = (record: CheckIn) => {
-  Modal.confirm({
-    title: '确认退房',
-    content: `确定要对房间 ${record.roomNumber} 的客人 ${record.guestName} 办理退房吗？`,
-    okText: '确定',
-    cancelText: '取消',
-    async onOk() {
-      try {
-        const res = await checkOut(record.id)
-        message.success(`退房成功，总金额: ¥${res.data.totalAmount}`)
-        fetchData()
-      } catch (error) {
-        console.error('退房失败:', error)
-      }
-    }
-  })
+const handleCheckOut = async (record: CheckIn) => {
+  try {
+    const res = await getCheckInById(record.id)
+    const detailInfo = res.data
+    
+    resetCheckOutForm()
+    
+    checkOutFormState.checkInId = detailInfo.id
+    checkOutFormState.roomNumber = detailInfo.roomNumber
+    checkOutFormState.guestName = detailInfo.guestName
+    checkOutFormState.checkInTime = detailInfo.checkInTime
+    checkOutFormState.expectedCheckOutTime = detailInfo.expectedCheckOutTime || ''
+    checkOutFormState.roomPrice = detailInfo.roomPrice
+    checkOutFormState.deposit = detailInfo.deposit
+    
+    const feeInfo = calculateCheckOutFee(detailInfo)
+    checkOutFormState.stayDays = feeInfo.stayDays
+    checkOutFormState.totalAmount = feeInfo.totalAmount
+    checkOutFormState.consumptionTotal = feeInfo.consumptionTotal
+    checkOutFormState.refundAmount = feeInfo.refundAmount
+    checkOutFormState.isBefore18 = feeInfo.isBefore18
+    checkOutFormState.feeRuleMessage = feeInfo.feeRuleMessage
+    
+    checkOutModalVisible.value = true
+  } catch (error) {
+    console.error('获取入住详情失败:', error)
+    message.error('获取入住详情失败')
+  }
+}
+
+const handleCheckOutSubmit = async () => {
+  try {
+    modalLoading.value = true
+    
+    const res = await checkOut(checkOutFormState.checkInId!, checkOutFormState.refundAmount)
+    message.success(`退房成功，总金额: ¥${res.data.totalAmount}`)
+    
+    checkOutModalVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error('退房失败:', error)
+  } finally {
+    modalLoading.value = false
+  }
+}
+
+const handleCheckOutCancel = () => {
+  checkOutModalVisible.value = false
+  resetCheckOutForm()
 }
 
 const handleCancel = (record: CheckIn) => {

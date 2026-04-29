@@ -17,7 +17,10 @@ export function checkIn(data: CheckInForm) {
   return request.post<CheckIn>('/check-ins', data)
 }
 
-export function checkOut(id: number) {
+export function checkOut(id: number, refundAmount?: number) {
+  if (refundAmount !== undefined && refundAmount !== null) {
+    return request.post<CheckIn>(`/check-ins/${id}/check-out`, { refundAmount })
+  }
   return request.post<CheckIn>(`/check-ins/${id}/check-out`)
 }
 

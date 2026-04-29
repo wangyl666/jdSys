@@ -142,7 +142,7 @@ public class CheckInService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public Result<CheckIn> checkOut(Long id) {
+    public Result<CheckIn> checkOut(Long id, BigDecimal refundAmount) {
         CheckIn checkIn = checkInMapper.selectById(id);
         if (checkIn == null) {
             return Result.error("入住记录不存在");
@@ -155,13 +155,13 @@ public class CheckInService {
         LocalDateTime checkOutTime = LocalDateTime.now();
         checkIn.setCheckOutTime(checkOutTime);
         
-        long days = ChronoUnit.DAYS.between(checkIn.getCheckInTime(), checkOutTime);
-        if (days < 1) {
-            days = 1;
+        BigDecimal totalAmount = calculateTotalAmount(checkIn, checkOutTime);
+        checkIn.setTotalAmount(totalAmount);
+        
+        if (refundAmount != null) {
+            checkIn.setRefundAmount(refundAmount);
         }
         
-        BigDecimal totalAmount = checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days));
-        checkIn.setTotalAmount(totalAmount);
         checkIn.setStatus("已退房");
         checkIn.setUpdateTime(LocalDateTime.now());
         
@@ -174,6 +174,39 @@ public class CheckInService {
             return Result.success("退房成功", checkIn);
         }
         return Result.error("退房失败");
+    }
+    
+    private BigDecimal calculateTotalAmount(CheckIn checkIn, LocalDateTime checkOutTime) {
+        LocalDateTime checkInTime = checkIn.getCheckInTime();
+        
+        long days = ChronoUnit.DAYS.between(checkInTime.toLocalDate(), checkOutTime.toLocalDate());
+        
+        if (days == 0) {
+            int checkOutHour = checkOutTime.getHour();
+            if (checkOutHour < 18) {
+                return BigDecimal.ZERO;
+            } else {
+                return checkIn.getRoomPrice();
+            }
+        }
+        
+        LocalDateTime expectedCheckOutTime = checkIn.getExpectedCheckOutTime();
+        if (expectedCheckOutTime != null) {
+            LocalDateTime expectedCheckOutDate = expectedCheckOutTime.toLocalDate().atTime(18, 0);
+            
+            if (checkOutTime.isBefore(expectedCheckOutDate)) {
+                return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days));
+            } else {
+                return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days + 1));
+            }
+        }
+        
+        int checkOutHour = checkOutTime.getHour();
+        if (checkOutHour < 18) {
+            return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days));
+        } else {
+            return checkIn.getRoomPrice().multiply(BigDecimal.valueOf(days + 1));
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
